@@ -21,52 +21,51 @@ import { Card, CardGrid, Badge, Steps, LinkButton, FileTree } from '@astrojs/sta
   contributors={frontmatter.contributors}
 />
 
-
-
 import AnalogElectronicsComments from '../../../../components/analog-electronics/AnalogElectronicsComments.astro';
 
-A microcontroller GPIO pin can typically source or sink 10 to 25 mA. That is enough to light an LED but nowhere near enough to drive a motor, relay, solenoid, or high-power LED strip. Transistors solve this problem by using a small control signal to switch a much larger current. They are also the foundation of amplifiers, logic gates, and nearly every active circuit in electronics. #AnalogElectronics #Transistors #EmbeddedSystems
+A pin of a microcontroller (MCU) can safely supply only a few milliamps: about 8 mA for an STM32F103, 20 mA for an ATmega328P. That lights an LED. A relay needs 70 mA and a small motor needs 500 mA or more. Connect one directly and the pin is damaged. A transistor solves this: a small signal from the pin switches a much larger current from the supply. This lesson shows how to choose the transistor and the few resistors around it so that it switches fully and stays cool. #AnalogElectronics #Transistors #EmbeddedSystems
 
 ## Two Families: BJT and MOSFET
 
-There are two main families of transistors used in hobbyist and embedded circuits.
+A transistor has three terminals. A signal on one terminal controls the current between the other two. Two families are common, and they differ in what the control signal is.
 
 <CardGrid>
   <Card title="BJT (Bipolar Junction Transistor)" icon="star">
-    Current-controlled device with three terminals: Base, Collector, Emitter. A small base current controls a much larger collector current. Common types: NPN (2N2222, BC547) and PNP (2N2907, BC557). Good for simple switching and analog amplification at low to medium currents.
+    Controlled by current. The terminals are the base, the collector and the emitter. A small current into the base controls a much larger current from collector to emitter. Common types: NPN (2N2222, BC547) and PNP (2N2907, BC557). Good for simple switching and for amplifying at low to medium currents.
   </Card>
 
   <Card title="MOSFET (Metal-Oxide-Semiconductor FET)" icon="rocket">
-    Voltage-controlled device with three terminals: Gate, Drain, Source. A voltage on the gate controls drain-source current with virtually zero gate current. Common types: N-channel (2N7000, IRFZ44N) and P-channel (IRF9540). Excellent for power switching because they have very low on-resistance.
+    Controlled by voltage. The terminals are the gate, the drain and the source. A voltage on the gate controls the current from drain to source, and the gate takes almost no current. Common types: N-channel (2N7000, IRFZ44N) and P-channel (IRF9540). Good for switching large currents, because the resistance when on is very low.
   </Card>
 </CardGrid>
 
-For most embedded switching applications (driving motors, relays, LED strips), MOSFETs are the modern choice because they are more efficient and easier to drive from logic-level pins. BJTs are still widely used for signal-level switching, amplification, and in legacy circuits.
+To switch motors, relays and LED strips from an MCU, a MOSFET is the usual choice today, because it wastes less power. BJTs are still common for small signals and for amplifiers.
 
 ## BJT Fundamentals
 
 <InArticleAd />
 
+### The Water Valve Analogy
+
+Think of an NPN transistor as a water valve:
+
+- The base is the valve handle. A small turn (a small current) opens the valve.
+- The collector is where water enters, from the supply through the load.
+- The emitter is where water leaves, to ground.
+
+The comparison stops here: the valve only controls the flow. The supply and the load decide how much current is available.
 
 ### NPN Transistor as a Switch
 
-An NPN transistor has three regions of operation:
+How far the valve is open gives three regions of operation. $V_{BE}$ is the voltage from base to emitter, $V_{CE}$ the voltage from collector to emitter, and $I_B$ the base current.
 
 | Region | Base-Emitter | Collector-Emitter | Behavior |
 |--------|-------------|-------------------|----------|
 | Cutoff | $V_{BE} < 0.7V$ | Open circuit | No current flows, switch is OFF |
-| Active | $V_{BE} \approx 0.7V$ | Controlled by $I_B$ | Linear amplification region |
-| Saturation | $V_{BE} \approx 0.7V$, base current high | $V_{CE} \approx 0.2V$ | Full on, switch is ON |
+| Active | $V_{BE} \approx 0.7V$ | Controlled by $I_B$ | Partly open, used for amplifying |
+| Saturation | $V_{BE} \approx 0.7V$, base current high | $V_{CE} \approx 0.2V$ | Fully on, switch is ON |
 
-For switching applications, we want the transistor to be either fully OFF (cutoff) or fully ON (saturation). We avoid the active region for switching because it wastes power.
-
-### The Water Valve Analogy
-
-Think of an NPN transistor as a water valve:
-- The **base** is the valve handle. A small twist (small current) opens the valve.
-- The **collector** is where water enters (from the load and supply).
-- The **emitter** is where water exits (to ground).
-- A small force on the handle controls a large flow of water through the valve.
+A switch must be fully OFF (cutoff) or fully ON (saturation). In the active region the transistor has both a large voltage across it and a large current through it, so it turns power into heat.
 
 ```text
        +5V
@@ -89,59 +88,58 @@ GPIO ---[Rb] 470R --- Base
 
 ### Base Resistor Calculation
 
-The base resistor limits current into the base to prevent damage. For an NPN transistor switching a load:
+The base behaves like a diode to the emitter: once it conducts it stays near 0.7V, and nothing in it limits the current. A resistor between the pin and the base sets the base current. The rest of the pin voltage is across the resistor, so Ohm's law gives:
 
 $$R_B = \frac{V_{GPIO} - V_{BE}}{I_B}$$
 
 Where:
-- $V_{GPIO}$ = voltage from the MCU pin (3.3V or 5V)
-- $V_{BE}$ = base-emitter voltage (approximately 0.7V)
-- $I_B$ = required base current
+- $V_{GPIO}$ = voltage from the MCU pin (3.3V or 5V). GPIO means a general purpose input and output pin.
+- $V_{BE}$ = base-emitter voltage (about 0.7V)
+- $I_B$ = base current you want (amperes)
 
-The required base current depends on the collector current and the transistor's current gain ($\beta$ or $h_{FE}$):
+The least base current that will do depends on the collector current $I_C$ that the load takes and on the current gain of the transistor, written $\beta$ or $h_{FE}$. The gain is how many times larger the collector current can be than the base current:
 
 $$I_B = \frac{I_C}{\beta}$$
 
-For reliable saturation, use a base current 3 to 10 times the minimum calculated value (overdrive the base).
+To be sure of saturation, give the base 3 to 10 times this least value. This is called overdriving the base.
 
 ### Worked Example: Driving a Relay from a 3.3V GPIO
 
-A relay coil draws 70 mA at 5V. The 2N2222 has a minimum $\beta$ of 75 (check the datasheet, not the typical value).
+A relay coil takes 70 mA at 5V. The datasheet of the 2N2222 gives a least $\beta$ of 75. Use the least value, not the typical one.
 
-Minimum base current:
+Least base current:
 
 $$I_B = \frac{I_C}{\beta} = \frac{70\,mA}{75} = 0.93\,mA$$
 
-For reliable saturation, use 5x overdrive: $I_B = 5\,mA$
+With an overdrive of about 5 times, choose $I_B = 5\,mA$.
 
 Base resistor:
 
 $$R_B = \frac{3.3V - 0.7V}{5\,mA} = \frac{2.6V}{0.005A} = 520\,\Omega$$
 
-Use a standard 470 ohm or 560 ohm resistor. The GPIO pin sources about 5 mA, well within the 25 mA limit of most MCU pins.
+Use a standard 470 ohm or 560 ohm resistor. The pin supplies about 5 mA, which is below the working figure of about 8 mA for an STM32F103 pin and 20 mA for an ATmega328P pin.
 
-**Do not forget the flyback diode across the relay coil** (see Lesson 3).
+Fit a flyback diode across the relay coil. A coil that is switched off makes a voltage spike, and the diode gives the coil current a safe path.
 
 ### PNP Transistors
 
-A PNP transistor is the complement of NPN. Current flows from emitter to collector, and the base current flows out of the base. PNP transistors are used for high-side switching (connecting the load between the supply and the transistor, with the transistor switching the ground path). The same principles apply, but the voltages are inverted.
+A PNP transistor is the mirror of an NPN: current flows from emitter to collector, and the base current flows out of the base. It is used when the switch must sit between the supply and the load (high-side switching). The same rules apply with the voltages reversed.
 
 ## MOSFET Fundamentals
 
 <InArticleAd />
 
-
 ### N-Channel MOSFET as a Switch
 
-A MOSFET is controlled by voltage, not current. The key parameter is the gate threshold voltage $V_{GS(th)}$, below which the MOSFET is off.
+A MOSFET is controlled by the voltage from gate to source, $V_{GS}$, and its gate takes no steady current. Three values from the datasheet matter:
 
 | Parameter | Meaning |
 |-----------|---------|
-| $V_{GS(th)}$ | Gate-source voltage to start turning on (typically 1 to 4V) |
+| $V_{GS(th)}$ | Gate threshold: the gate-source voltage at which it starts to turn on (1 to 4V) |
 | $R_{DS(on)}$ | Drain-source resistance when fully on (milliohms to ohms) |
 | $I_D$ (max) | Maximum continuous drain current |
 
-For a MOSFET to be fully ON, you need $V_{GS}$ significantly above $V_{GS(th)}$. This is where "logic-level MOSFETs" become important.
+At the threshold the MOSFET only begins to conduct. To be fully ON it needs $V_{GS}$ well above $V_{GS(th)}$. A 3.3V pin cannot give that to every MOSFET, and this is why logic-level MOSFETs exist.
 
 ```text
        +12V
@@ -165,69 +163,50 @@ GPIO --[Rg] 220R --- Gate
 
 <Tabs>
 <TabItem label="Logic-Level MOSFET">
-Designed to turn fully on with 3.3V or 5V gate drive. The $V_{GS(th)}$ is low (around 1 to 2V), and full enhancement is reached at 3.3V to 4.5V. Examples: IRLZ44N, IRL540N, 2N7000.
+Made to turn fully on with a gate voltage of 3.3V or 5V. The $V_{GS(th)}$ is low (about 1 to 2V), and the MOSFET is fully on at 3.3V to 4.5V. Examples: IRLZ44N, IRL540N, 2N7000.
 
-These can be driven directly from an MCU GPIO pin without any additional circuitry (other than a gate resistor).
+An MCU pin can drive these directly, through a gate resistor.
 </TabItem>
 <TabItem label="Standard MOSFET">
-Requires 10V or more on the gate to fully turn on. Examples: IRF540, IRFZ44N. These cannot be driven directly from a 3.3V MCU pin. You would need a gate driver IC or a BJT level-shifting stage.
+Needs 10V or more on the gate to turn fully on. Examples: IRF540, IRFZ44N. A 3.3V MCU pin cannot drive these directly. They need a gate driver chip or a BJT stage that raises the voltage.
 
-The IRFZ44N has $V_{GS(th)}$ of 2 to 4V, but this is just the threshold. Full turn-on (low $R_{DS(on)}$) requires $V_{GS} = 10V$.
+The IRFZ44N has $V_{GS(th)}$ of 2 to 4V, but that is only where it starts to conduct. For a low $R_{DS(on)}$ it needs $V_{GS} = 10V$.
 </TabItem>
 </Tabs>
 
 ### Gate Resistor
 
-Unlike a BJT, the MOSFET gate draws virtually zero DC current. However, the gate is a capacitor ($C_{GS}$), and charging it requires a pulse of current. A small gate resistor (100 to 1k ohm) limits the inrush current from the GPIO pin and prevents ringing:
+The gate takes almost no steady current, but it is a small capacitor ($C_{GS}$). Each time the pin changes level, the gate takes a short pulse of current to charge or discharge. A gate resistor $R_G$ of 100 ohm to 1k ohm limits this pulse and prevents ringing, a short oscillation at each edge.
 
-$$R_G = 100\,\Omega \text{ to } 1k\Omega$$
-
-For slow switching (less than 1 kHz), 1k ohm is fine. For fast PWM (10 kHz+), use 100 to 220 ohm for faster gate charging.
+For slow switching (less than 1 kHz), 1k ohm is suitable. For fast PWM (pulse width modulation, switching on and off many times a second to set the average power) at 10 kHz or more, use 100 to 220 ohm so that the gate charges faster.
 
 ### Worked Example: MOSFET Motor Driver
 
-An N-channel MOSFET (IRLZ44N) driving a small DC motor that draws 500 mA at 12V, controlled by a 3.3V GPIO pin.
+An N-channel MOSFET (IRLZ44N) switches a small DC motor that takes 500 mA at 12V. A 3.3V GPIO pin controls it.
 
-Check the datasheet:
-- $V_{GS(th)}$ = 1 to 2V (logic-level, good)
-- $R_{DS(on)}$ at $V_{GS} = 3.3V$: approximately 0.04 ohm
-- $I_D$ max: 47A (way more than we need)
+From the datasheet:
 
-Power dissipated in the MOSFET:
+- $V_{GS(th)}$ = 1 to 2V (logic-level)
+- $R_{DS(on)}$ at $V_{GS} = 3.3V$: about 0.04 ohm
+- $I_D$ max: 47A, far more than the motor needs
+
+A MOSFET that is on behaves as a small resistor, so the power it turns into heat is $I^2 R$:
 
 $$P = I_D^2 \times R_{DS(on)} = (0.5)^2 \times 0.04 = 0.01\,W = 10\,mW$$
 
-This is negligible. A BJT in the same application would dissipate:
+A BJT that is on keeps about 0.2V across itself. In the same circuit it would dissipate:
 
 $$P = V_{CE(sat)} \times I_C = 0.2V \times 0.5A = 100\,mW$$
 
-Ten times more. This is why MOSFETs are preferred for power switching.
+That is ten times more, and it is why MOSFETs are preferred for switching power.
 
-Circuit:
-```
-+12V ──┬── Motor ──┬── Drain (IRLZ44N)
-       │           │
-       │  Flyback  │
-       │  Diode    │
-       │  ◄────    │
-       │           │
-       └───────────┤
-                   │
-GPIO ── 220Ω ─── Gate
-                   │
-              GND──Source
-                   │
-    Pull-down 10k──┘
-```
-
-The 10k pull-down resistor on the gate ensures the MOSFET stays OFF when the GPIO pin is floating (during MCU boot, reset, or if the GPIO is set to high-impedance input mode).
+The circuit is the one drawn above, with a flyback diode across the motor (cathode to +12V). A pin that drives nothing is said to float. This happens while the MCU starts, during reset, and when the pin is set as an input. The 10k pull-down resistor then holds the gate at 0V, so the MOSFET stays OFF.
 
 ## BJT as an Amplifier
 
 <InArticleAd />
 
-
-While switching is the most common use in embedded systems, understanding BJT amplification helps you design sensor signal conditioning circuits.
+Between fully off and fully on, a BJT amplifies: a small change at the base gives a larger change at the collector.
 
 ### Common-Emitter Amplifier
 
@@ -250,38 +229,35 @@ Vin --[C]--[Rb]-- Base (2N2222)
   Negative sign = output inverted
 ```
 
-In the active region, a BJT amplifies the base signal:
+In the active region the collector current follows the base current:
 
 $$I_C = \beta \times I_B$$
 
-A common-emitter amplifier inverts and amplifies a small input signal. The voltage gain depends on the collector and emitter resistors:
+In the common-emitter amplifier, a small rise of the input raises the collector current. More current through $R_C$ means more voltage across it, so the output falls. The output is a larger, inverted copy of the input. The voltage gain $A_v$ (output change divided by input change) is set by the collector resistor $R_C$ and the emitter resistor $R_E$:
 
 $$A_v = -\frac{R_C}{R_E}$$
 
-Where $R_C$ is the collector resistor and $R_E$ is the emitter resistor. The negative sign indicates phase inversion.
-
-For embedded applications, op-amps (Lesson 5) are usually a better choice for amplification because they are easier to design with and provide more predictable performance. But understanding BJT amplification gives you insight into how op-amps work internally.
+The negative sign means that the output is inverted. With the values in the drawing, $A_v = -4700 / 1000 = -4.7$.
 
 ### Biasing
 
-For the amplifier to work in the active region, the transistor must be properly biased (DC operating point set in the middle of its operating range). This requires careful resistor selection. A voltage divider bias network is the most stable configuration:
+A signal can only swing up and down if the transistor rests in the middle of its active region when there is no signal. Setting this resting point is called biasing. A voltage divider ($R_1$ from the supply $V_{CC}$ to the base, $R_2$ from the base to ground) sets the base voltage $V_B$, and the emitter resistor then sets the resting collector current:
 
 $$V_B = V_{CC} \frac{R_2}{R_1 + R_2}$$
 
 $$I_C \approx \frac{V_B - V_{BE}}{R_E}$$
 
-We will not build a full amplifier circuit in this lesson, but understanding these concepts will help you in Lesson 5 when we study op-amps, which are essentially optimized transistor amplifiers on a single chip.
+This lesson does not build the amplifier. In practice an operational amplifier (op-amp), a complete transistor amplifier on one chip, is easier to design with and more predictable.
 
 ## Practical Build: Transistor Motor/LED Driver
 
 <InArticleAd />
 
-
 ### Components Needed
 
 | Component | Quantity | Notes |
 |-----------|----------|-------|
-| Breadboard | 1 | From previous lessons |
+| Breadboard | 1 | The one from the earlier builds |
 | NPN transistor (2N2222 or BC547) | 2 | TO-92 package |
 | N-channel MOSFET (2N7000) | 1 | Logic-level, TO-92 package |
 | N-channel MOSFET (IRLZ44N, optional) | 1 | For higher current loads |
@@ -296,11 +272,11 @@ We will not build a full amplifier circuit in this lesson, but understanding the
 
 ### Circuit 1: BJT LED Driver
 
-This circuit demonstrates how a small base current controls a larger collector current.
+Here a small base current switches a larger collector current.
 
 <Steps>
 1. **Build the circuit**
-   Connect a 2N2222 NPN transistor on the breadboard. The flat side faces you with the emitter on the left, base in the middle, collector on the right (check the datasheet for your specific part as pinouts vary).
+   Place a 2N2222 NPN transistor on the breadboard. With the flat side facing you, the emitter is on the left, the base in the middle and the collector on the right. Pinouts differ between parts, so check the datasheet of yours.
 
 2. **Connect the load**
    Connect an LED with a 220 ohm current-limiting resistor from 5V to the collector.
@@ -309,16 +285,16 @@ This circuit demonstrates how a small base current controls a larger collector c
    Connect a 1k ohm resistor from a 3.3V or 5V signal source to the base. Connect the emitter to ground.
 
 4. **Test switching**
-   Apply 3.3V to the base resistor (simulate a GPIO HIGH). The LED should turn on brightly. Remove the signal (simulate GPIO LOW). The LED should turn off completely.
+   Apply 3.3V to the base resistor (as a GPIO HIGH would). The LED lights brightly. Remove the signal (GPIO LOW). The LED goes fully off.
 
 5. **Measure collector current**
-   Insert your multimeter in series with the LED to measure the collector current. It should be about 15 mA (limited by the 220 ohm resistor and the LED).
+   Connect your multimeter in series with the LED. The collector current should be about 13 mA, set by the 220 ohm resistor and the LED: $(5 - 2 - 0.2)/220 \approx 12.7\,\text{mA}$ for a red LED.
 
 6. **Measure base current**
-   Insert the multimeter in series with the base resistor. The base current should be about 2.6 mA (with a 1k base resistor from 3.3V).
+   Connect the multimeter in series with the base resistor. The base current should be about 2.6 mA: $(3.3 - 0.7)/1000$.
 
 7. **Calculate the gain**
-   $\beta = I_C / I_B = 15\,mA / 2.6\,mA \approx 5.8$. This is much lower than the datasheet value (75 to 300) because the transistor is in saturation, not the active region. In saturation, gain is not a meaningful measure because the collector current is limited by the load resistor, not the base current.
+   $I_C / I_B = 13\,mA / 2.6\,mA \approx 5$. This is far below the datasheet $\beta$ (75 to 300), because the transistor is in saturation. The load resistor limits the collector current, not the base current, so the ratio no longer tells you the gain.
 </Steps>
 
 ### Circuit 2: MOSFET Motor Driver
@@ -334,36 +310,36 @@ This circuit demonstrates how a small base current controls a larger collector c
    Connect a 220 ohm gate resistor from your signal source (3.3V or 5V) to the gate. Connect a 10k pull-down resistor from the gate to ground.
 
 4. **Test switching**
-   Apply a HIGH signal to the gate. The motor should spin. Remove the signal. The motor should stop. The pull-down resistor ensures the MOSFET turns off cleanly when the signal source is disconnected.
+   Apply a HIGH signal to the gate. The motor runs. Remove the signal. The motor stops, because the pull-down resistor takes the gate to 0V.
 
 5. **Feel the MOSFET**
-   After running the motor for 30 seconds, touch the MOSFET package. It should be cool or barely warm. A BJT driving the same motor would be noticeably warmer because of the higher $V_{CE(sat)}$ power dissipation.
+   Run the motor for 30 seconds, then touch the MOSFET. It should be cool or only a little warm. A BJT would be warmer, because of its 0.2V $V_{CE(sat)}$.
 
 6. **Measure drain-source voltage**
-   While the motor is running, measure the voltage from drain to source. For a 2N7000, you should see less than 0.5V at low currents. This is the $V_{DS(on)}$ and represents wasted power.
+   While the motor runs, measure the voltage from drain to source. For a 2N7000 you should read less than 0.5V at low currents. This voltage, $V_{DS(on)}$, is power lost in the MOSFET.
 </Steps>
 
 ### Circuit 3: Understanding the Pull-Down Resistor
 
-This demonstration shows why the gate pull-down resistor matters.
+This shows what the gate pull-down resistor is for.
 
 <Steps>
 1. **Remove the pull-down resistor** from the MOSFET gate in Circuit 2.
 
 2. **Disconnect the signal source** (leave the gate floating).
 
-3. **Apply power to the motor supply.** The motor may turn on by itself, turn on and off randomly, or behave erratically. This is because the MOSFET gate is a capacitor, and it picks up stray charge from nearby signals and electromagnetic noise.
+3. **Apply power to the motor supply.** The motor may start by itself, or turn on and off at random. The gate is a capacitor, and it collects stray charge from nearby signals and from your hand.
 
-4. **Reconnect the 10k pull-down resistor.** The motor stays reliably off when no signal is applied.
+4. **Reconnect the 10k pull-down resistor.** The motor stays off when no signal is applied.
 </Steps>
 
-This is especially important during MCU startup. Before your firmware configures the GPIO pin as an output, the pin is typically in a high-impedance input state. Without a pull-down, the MOSFET gate floats and the motor could spin unexpectedly. In safety-critical systems, this could be dangerous.
+This matters most while the MCU starts, before your firmware sets the pin as an output. A motor that starts by itself can be dangerous in a machine.
 
 ### Verification Checklist
 
 | Measurement | Expected Value | Your Measurement |
 |-------------|---------------|-----------------|
-| BJT collector current (LED circuit) | ~15 mA | ________ |
+| BJT collector current (LED circuit) | ~13 mA | ________ |
 | BJT base current (1k base resistor, 3.3V) | ~2.6 mA | ________ |
 | BJT $V_{CE(sat)}$ | ~0.2V | ________ |
 | MOSFET $V_{DS(on)}$ (motor running) | Under 0.5V | ________ |
@@ -375,33 +351,30 @@ This is especially important during MCU startup. Before your firmware configures
 
 <InArticleAd />
 
-
 <Card title="Watch Out For These" icon="warning">
-- **Forgetting the base/gate resistor**: A BJT without a base resistor draws excessive current from the GPIO pin and can damage it. A MOSFET without a gate resistor can cause ringing and oscillation.
-- **Wrong MOSFET type**: Standard MOSFETs (IRF540, IRFZ44N) do not fully turn on at 3.3V. You need logic-level MOSFETs (IRLZ44N, IRL540N) for direct MCU drive.
-- **No pull-down on MOSFET gate**: A floating gate causes unpredictable behavior. Always add a 10k pull-down resistor.
-- **Forgetting the flyback diode**: This cannot be repeated enough. Any inductive load needs a flyback diode. See Lesson 3.
-- **Confusing BJT pinout**: Different BJT packages have different pinouts. Always check the datasheet. The 2N2222 in TO-92 package has EBC pinout (left to right, flat side facing you), while the BC547 has ECB.
+- A BJT with no base resistor takes too much current from the GPIO pin and can damage it. A MOSFET with no gate resistor can ring and oscillate.
+- A standard MOSFET (IRF540, IRFZ44N) does not turn fully on at 3.3V. Use a logic-level MOSFET (IRLZ44N, IRL540N) to drive it from an MCU pin.
+- A floating MOSFET gate switches at random. Fit a 10k pull-down resistor.
+- Any load with a coil needs a flyback diode across it, or the spike at switch-off destroys the transistor.
+- BJT pinouts differ. The 2N2222 in the TO-92 package is EBC (left to right, flat side facing you), and the BC547 is CBE. Check the datasheet.
 </Card>
 
 ## How This Connects to Embedded Systems
 
 <InArticleAd />
 
-
 <Card title="Transistors Bridge the MCU to the Real World" icon="rocket">
-- **Motor drivers**: Every DC motor, servo, or solenoid driven by an MCU uses a transistor (usually a MOSFET) or a transistor-based motor driver IC (L298N, DRV8833). Understanding the switching principles lets you select the right driver and calculate power dissipation.
-- **Relay control**: Home automation, industrial control, and IoT projects use relays to switch mains-voltage loads. The MCU drives the relay through a transistor with a flyback diode.
-- **LED strip control**: High-power LED strips draw amps of current. N-channel MOSFETs driven by PWM signals give you smooth dimming control.
-- **Level shifting**: BJT-based level shifters (like the BSS138 circuit) convert 3.3V signals to 5V and back. This is how I2C level shifting works on most breakout boards.
-- **H-Bridge motor direction**: An H-bridge (four transistors arranged in a bridge) lets you reverse motor direction. Understanding individual transistor switching is the foundation for understanding H-bridge operation.
-- **PWM and switching frequency**: The gate capacitance of a MOSFET limits how fast you can switch it. For high-frequency PWM (motor control, switching power supplies), you may need a dedicated gate driver IC that provides more current than a GPIO pin.
+- Motor drivers. A DC motor or solenoid driven by an MCU uses a transistor (usually a MOSFET) or a motor driver chip built from transistors (L298N, DRV8833). The switching rules let you choose the driver and calculate its heat.
+- Relay control. The MCU drives a relay through a transistor with a flyback diode. Where the relay contacts switch mains voltage, that wiring is work for a licensed electrician.
+- LED strips. A high-power LED strip takes several amperes. An N-channel MOSFET driven by PWM dims it smoothly.
+- Level shifting. A small MOSFET (the BSS138 circuit) converts 3.3V signals to 5V and back.
+- Motor direction. An H-bridge, four transistors around the motor, reverses the motor.
+- Fast PWM. The gate capacitance limits how fast a MOSFET can switch. For fast PWM you may need a gate driver chip, which gives more current than a GPIO pin.
 </Card>
 
 ## Summary
 
 <InArticleAd />
-
 
 | Concept | BJT | MOSFET |
 |---------|-----|--------|
@@ -414,11 +387,9 @@ This is especially important during MCU startup. Before your firmware configures
 | Common parts | 2N2222, BC547 (NPN) | 2N7000, IRLZ44N (N-channel) |
 | Essential extras | Base resistor, flyback diode | Gate resistor, pull-down, flyback diode |
 
-Next lesson: operational amplifiers. If a transistor is a simple valve, an op-amp is a precision amplifier on a chip, and it makes signal conditioning dramatically easier.
+Operational amplifiers come next. An op-amp is a precise amplifier on one chip, and two resistors set its gain.
 
 <AnalogElectronicsComments />
-
-
 
 <InArticleAd />
 <TawkWidget />

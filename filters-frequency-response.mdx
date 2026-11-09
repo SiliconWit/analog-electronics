@@ -25,27 +25,29 @@ import { Card, CardGrid, Badge, Steps, LinkButton, FileTree } from '@astrojs/sta
 
 import AnalogElectronicsComments from '../../../../components/analog-electronics/AnalogElectronicsComments.astro';
 
-Every real-world signal contains noise. The temperature reading from a thermistor has 50/60 Hz mains hum. The audio signal from a microphone has ultrasonic components that alias when sampled. The power supply rail has high-frequency switching noise. Filters let you keep the signal you want and reject everything else. This lesson teaches you to design, build, and analyze passive RC filters for the frequencies that matter in embedded systems. #AnalogElectronics #Filters #FrequencyResponse
+A temperature reading jumps by several counts although the temperature has not changed. A logged signal shows a slow wave that does not exist in the real world. In both cases, noise from the mains wiring or from a switching power supply has entered the measurement, and software cannot always remove it afterwards. A filter removes it before it is measured. This lesson shows you how to design, build and measure filters made of one resistor and one capacitor. #AnalogElectronics #Filters #FrequencyResponse
 
 ## What Is a Filter?
 
-A filter is a circuit that selectively passes signals at certain frequencies while attenuating (reducing) signals at other frequencies. The four basic filter types are:
+Frequency is how many times a signal repeats each second, measured in hertz (Hz). A temperature changes slowly, so it is a low frequency signal. Mains hum repeats 50 or 60 times a second.
+
+A filter is a circuit that passes signals at some frequencies and attenuates (reduces) signals at others. It can separate a wanted signal from noise whenever the two have different frequencies. There are four basic types:
 
 <CardGrid>
   <Card title="Low-Pass Filter" icon="star">
-    Passes low frequencies, attenuates high frequencies. Used for smoothing, noise removal, and anti-aliasing before ADC inputs.
+    Passes low frequencies, attenuates high frequencies. Used to smooth a signal and remove noise before a measurement.
   </Card>
 
   <Card title="High-Pass Filter" icon="rocket">
-    Passes high frequencies, attenuates low frequencies. Used for removing DC offset, AC coupling, and blocking slow drift from sensor signals.
+    Passes high frequencies, attenuates low frequencies. Used to remove a steady voltage or a slow drift from a signal.
   </Card>
 
   <Card title="Band-Pass Filter" icon="setting">
-    Passes a range of frequencies, attenuates everything above and below. Used for selecting a specific signal frequency from a noisy environment.
+    Passes a range of frequencies, attenuates everything above and below. Used to select one signal from many.
   </Card>
 
   <Card title="Band-Stop (Notch) Filter" icon="document">
-    Rejects a specific frequency range and passes everything else. Used for removing 50/60 Hz mains hum from sensitive measurements.
+    Rejects one range of frequencies and passes everything else. Used to remove 50/60 Hz mains hum.
   </Card>
 </CardGrid>
 
@@ -54,11 +56,11 @@ A filter is a circuit that selectively passes signals at certain frequencies whi
 <InArticleAd />
 
 
-The simplest and most commonly used filter in embedded electronics is the RC low-pass filter. You already encountered this in Lesson 2 when studying RC circuits.
+The simplest filter is the RC low-pass filter. It is the resistor and capacitor circuit whose charging time you know as the time constant $RC$.
 
 ### Circuit
 
-A resistor in series, followed by a capacitor to ground:
+A resistor in series, followed by a capacitor to ground. The capacitor needs time to charge through the resistor. A slow signal gives it that time, so the output follows the input. A fast signal reverses before the capacitor has charged, so the output hardly moves.
 
 ```text
          [R]  10K
@@ -75,17 +77,21 @@ Vin o---/\/\/---+---o Vout
 
 ### Cutoff Frequency
 
-The cutoff frequency (also called the -3 dB frequency or corner frequency) is:
+The output falls gradually as the frequency rises. The cutoff frequency $f_c$ (also called the -3 dB frequency or corner frequency) is the agreed point where the filter is said to begin. A larger resistor or capacitor charges more slowly, so it gives a lower cutoff:
 
 $$f_c = \frac{1}{2\pi R C}$$
 
-At the cutoff frequency, the output signal is attenuated to $\frac{1}{\sqrt{2}} \approx 0.707$ of the input (a 3 dB reduction in power).
+Here $f_c$ is in hertz, $R$ is in ohms and $C$ is in farads. For the circuit above, $f_c = 1 / (2\pi \times 10{,}000 \times 0.000000015) = 1061$ Hz.
+
+At the cutoff frequency, the output voltage is $\frac{1}{\sqrt{2}} \approx 0.707$ of the input, which is half of the power.
 
 ### Transfer Function
 
-The ratio of output to input voltage as a function of frequency:
+The transfer function gives the part of the input voltage that reaches the output at any frequency $f$:
 
 $$\left| \frac{V_{out}}{V_{in}} \right| = \frac{1}{\sqrt{1 + \left(\frac{f}{f_c}\right)^2}}$$
+
+The last column of the table gives the same ratio in decibels (dB), a unit explained under Bode plots below.
 
 | Frequency relative to $f_c$ | Output/Input ratio | dB |
 |------------------------------|-------------------|-----|
@@ -97,35 +103,39 @@ $$\left| \frac{V_{out}}{V_{in}} \right| = \frac{1}{\sqrt{1 + \left(\frac{f}{f_c}
 
 ### Roll-Off Rate
 
-A first-order RC filter has a roll-off of -20 dB per decade (a factor of 10 in frequency). This means that for every 10x increase in frequency above $f_c$, the output drops by a factor of 10. This is a gentle slope. For sharper filtering, you need higher-order filters or active filters.
+The roll-off is how fast the output falls above the cutoff. A filter with one resistor and one capacitor is called first-order, and its roll-off is -20 dB per decade: each time the frequency rises 10 times, the output falls 10 times. This is a gentle slope. Noise at twice the cutoff still passes at 45%.
 
 ## Bode Plots
 
 <InArticleAd />
 
 
-A Bode plot is a graph that shows a filter's frequency response. It has two parts:
+A Bode plot is the graph of a filter's frequency response, which is its behaviour at every frequency. The frequency axis is logarithmic, so each step along it is 10 times the frequency. The plot has two parts:
 
-1. **Magnitude plot**: Output amplitude (in dB) vs frequency (log scale)
-2. **Phase plot**: Phase shift (in degrees) vs frequency (log scale)
+1. The magnitude plot shows the size of the output, in dB.
+2. The phase plot shows how far the output wave is delayed behind the input wave. The delay is given in degrees, where 360 degrees is one full cycle.
 
 ### Reading a Bode Plot
 
-For a first-order RC low-pass filter:
+For a first-order RC low-pass filter, the magnitude is flat well below $f_c$, is 3 dB down at $f_c$, and then falls 20 dB for each decade:
 
-**Magnitude:**
-- Flat at 0 dB for frequencies well below $f_c$
-- Drops by 3 dB at $f_c$
-- Falls at -20 dB/decade for frequencies above $f_c$
+```text
+  dB
+   0 |----------.
+  -3 |            ' .   <- cutoff fc
+     |                ' .
+ -20 |                    ' .
+     |                        ' .
+ -40 |                            ' .
+     +-----+-------+-------+-------+--> f
+        fc/10     fc     10fc   100fc
+```
 
-**Phase:**
-- Starts at 0 degrees at very low frequencies
-- Reaches -45 degrees at $f_c$
-- Approaches -90 degrees at very high frequencies
+The phase is 0 degrees at very low frequencies, -45 degrees at $f_c$, and approaches -90 degrees (a quarter of a cycle late) at very high frequencies.
 
 ### Decibels Quick Reference
 
-Decibels (dB) express the ratio of two power or amplitude levels on a logarithmic scale:
+A filter can reduce a signal by 10 times or by 10,000 times. Decibels (dB) put such ratios on a logarithmic scale, so that they fit on one graph. For a voltage ratio:
 
 $$dB = 20 \log_{10}\left(\frac{V_{out}}{V_{in}}\right)$$
 
@@ -134,18 +144,16 @@ $$dB = 20 \log_{10}\left(\frac{V_{out}}{V_{in}}\right)$$
 | 1.0 (no change) | 0 dB |
 | 0.707 | -3 dB |
 | 0.5 | -6 dB |
-| 0.316 | -10 dB |
 | 0.1 | -20 dB |
 | 0.01 | -40 dB |
 | 2.0 | +6 dB |
-| 10.0 | +20 dB |
 
 ## The RC High-Pass Filter
 
 <InArticleAd />
 
 
-Swap the resistor and capacitor positions to get a high-pass filter:
+Exchange the resistor and the capacitor to get a high-pass filter. The capacitor is now in the signal path. It blocks a steady voltage and passes fast changes:
 
 ```text
          [C]  15nF
@@ -162,35 +170,35 @@ Vin o---||------+---o Vout
 
 ### Cutoff Frequency
 
-Same formula as the low-pass:
-
-$$f_c = \frac{1}{2\pi R C}$$
-
-But the behavior is opposite: frequencies below $f_c$ are attenuated, and frequencies above $f_c$ pass through.
+The formula is the same as for the low-pass filter, $f_c = 1/(2\pi RC)$, but the behavior is the opposite. Frequencies below $f_c$ are attenuated, and frequencies above $f_c$ pass.
 
 ### Transfer Function
 
 $$\left| \frac{V_{out}}{V_{in}} \right| = \frac{f/f_c}{\sqrt{1 + \left(\frac{f}{f_c}\right)^2}}$$
 
+The slope is as gentle as that of the low-pass filter. A signal at one tenth of $f_c$ is reduced to one tenth. It is not removed.
+
 ### Common Uses
 
-- **AC coupling**: Removing the DC component from a signal so you can amplify only the AC part. This is how oscilloscope "AC coupling" mode works.
-- **Removing sensor drift**: A temperature sensor that drifts slowly can have its drift removed with a high-pass filter while preserving fast transient responses.
-- **Audio**: Blocking DC offset before a speaker to prevent cone displacement.
+- AC coupling removes the steady (DC) part of a signal, so that only the changing (AC) part is amplified. The "AC coupling" setting of an oscilloscope works this way.
+- A slow drift is removed from a sensor signal, and fast changes are kept.
 
 ## Band-Pass Filter
 
 <InArticleAd />
 
 
-A band-pass filter combines a high-pass and a low-pass filter in series. It passes frequencies between a lower cutoff ($f_{cL}$) and an upper cutoff ($f_{cH}$):
+A band-pass filter is a high-pass filter followed by a low-pass filter. It passes frequencies between a lower cutoff ($f_{cL}$) and an upper cutoff ($f_{cH}$):
 
-```
-V_in ── C_HP ──┬── R_HP ──── R_LP ──┬── V_out
-               │                    │
-              GND                  C_LP
-                                    │
-                                   GND
+```text
+        [C_HP]           [R_LP]
+Vin o---||------+-------/\/\/---+---o Vout
+                |               |
+             [R_HP]          [C_LP]
+                |               |
+               GND             GND
+
+  High-pass sets fcL   Low-pass sets fcH
 ```
 
 The bandwidth is the difference between the two cutoff frequencies:
@@ -203,7 +211,7 @@ $$f_0 = \sqrt{f_{cL} \times f_{cH}}$$
 
 ### Design Approach
 
-Design the high-pass section first (to set $f_{cL}$), then the low-pass section (to set $f_{cH}$). The two sections should not load each other significantly. A rule of thumb: make the low-pass resistor at least 10 times larger than the high-pass resistor.
+Design the high-pass section first (to set $f_{cL}$), then the low-pass section (to set $f_{cH}$). The second section takes current from the first. This is called loading, and it moves both cutoff frequencies. To keep the loading small, make the low-pass resistor at least 10 times larger than the high-pass resistor.
 
 ### Worked Example: Audio Band-Pass
 
@@ -224,32 +232,34 @@ $$C_{LP} = \frac{1}{2\pi \times 100{,}000 \times 10{,}000} = 159\,pF \approx 150
 
 ### The Aliasing Problem
 
-When an ADC samples a signal, it can only correctly represent frequencies below half the sampling rate (the Nyquist frequency):
+An ADC (analog to digital converter) measures a signal at fixed moments, for example 1,000 times a second. A film camera does the same, and a wheel that turns too fast for the frame rate appears on film to turn slowly. An ADC can represent correctly only frequencies below half its sampling rate, the Nyquist frequency:
 
 $$f_{Nyquist} = \frac{f_{sample}}{2}$$
 
-If the input signal contains frequencies above $f_{Nyquist}$, those frequencies "fold" back into the lower frequency range, creating phantom signals (aliases) that are indistinguishable from real signals.
+A frequency above $f_{Nyquist}$ appears in the samples as a lower frequency that is not in the real signal. This false signal is called an alias.
 
-**Example**: An ADC sampling at 1 kHz has $f_{Nyquist} = 500\,Hz$. A 700 Hz noise signal in the input will appear as a 300 Hz alias in the sampled data ($1000 - 700 = 300$). No amount of digital filtering can remove this alias because it looks identical to a real 300 Hz signal.
+**Example**: An ADC sampling at 1 kHz has $f_{Nyquist} = 500\,Hz$. A 700 Hz noise signal at the input appears as a 300 Hz alias in the sampled data ($1000 - 700 = 300$). No digital filter can remove this alias, because in the samples it is identical to a real 300 Hz signal.
 
 ### The Solution: Anti-Aliasing Filter
 
-Place a low-pass filter before the ADC input with a cutoff frequency at or below the Nyquist frequency. This attenuates frequencies above $f_{Nyquist}$ before they reach the ADC.
+Place a low-pass filter before the ADC input, with its cutoff frequency at or below the Nyquist frequency.
 
-For a 1 kHz sampling rate, set $f_c$ to about 500 Hz or slightly below:
-
-Choose $R = 3.3k\Omega$ and $C = 100\,nF$:
+For a 1 kHz sampling rate, choose $R = 3.3k\Omega$ and $C = 100\,nF$:
 
 $$f_c = \frac{1}{2\pi \times 3300 \times 0.0000001} = 482\,Hz$$
 
-Close enough to 500 Hz. This single-pole filter provides -20 dB/decade roll-off. At the Nyquist frequency (500 Hz), the signal is attenuated by about 3 dB. At 1 kHz, it is attenuated by about 7 dB. For many applications, this is sufficient. For higher performance, use a two-stage RC filter (-40 dB/decade) or an active filter.
+This filter only reduces the problem. At the Nyquist frequency (500 Hz) it attenuates by about 3 dB, and at 1 kHz by about 7 dB. The 700 Hz noise of the example still passes at 57%. A cutoff at the Nyquist frequency is the upper limit and not the target. To do better:
+
+- Set the cutoff as low as the wanted signal allows. A temperature needs only a few hertz.
+- Sample faster, so that the Nyquist frequency is far above the cutoff.
+- Use a two-stage RC filter (-40 dB per decade) or an active filter.
 
 ## Second-Order Filters
 
 <InArticleAd />
 
 
-A second-order filter uses two RC stages in series, providing -40 dB/decade roll-off (twice as steep as first-order):
+A second-order filter uses two RC stages, one after the other. Its roll-off is -40 dB per decade, twice as steep as first-order:
 
 ```text
        [R1] 3.3K    [R2] 33K
@@ -264,23 +274,13 @@ Vin o-/\/\/--+---o-/\/\/--+---o Vout
   Roll-off: -40 dB/decade
 ```
 
-The cutoff frequency of the cascade is not simply the individual cutoff frequency. Due to loading between stages, the effective cutoff is lower:
+The cutoff frequency of the two stages together (the cascade) is lower than the cutoff of one stage. Each stage is already 3 dB down at its own cutoff, so the cascade is 6 dB down there. The -3 dB point of the cascade is lower:
 
-$$f_c \approx \frac{1}{2\pi RC} \times 0.64 \quad \text{(for identical RC stages)}$$
+$$f_c \approx \frac{1}{2\pi RC} \times 0.64 \quad \text{(two identical RC stages that do not load each other)}$$
 
-For accurate second-order filter design, use a Sallen-Key active filter topology (which uses an op-amp and provides precise control over the response shape). But for quick prototyping, two cascaded RC stages with the second R being 10x the first (to reduce loading) works adequately.
+Loading between the stages lowers it further. With the 10x resistor scaling drawn above the factor is about 0.60 (about 290 Hz for these values). If both stages use the same R and the same C, the second stage loads the first heavily and the factor drops to about 0.37.
 
-### Butterworth vs Chebyshev
-
-When you design active filters, you can choose the response shape:
-
-| Type | Characteristic | Passband | Transition |
-|------|---------------|----------|------------|
-| Butterworth | Maximally flat passband | No ripple | Moderate steepness |
-| Chebyshev | Ripple in passband | Some ripple | Steeper transition |
-| Bessel | Maximally flat group delay | No ripple | Gentle transition |
-
-For most embedded ADC applications, Butterworth is the standard choice because the flat passband means no signal distortion in the frequency range of interest.
+Two RC stages, with the second resistor 10 times the first, are good enough for a prototype. For an accurate second-order filter, use an active filter such as the Sallen-Key circuit. It adds an op-amp, which removes the loading. Of the response shapes an active filter can have, Butterworth is the usual choice for ADC inputs, because it does not change the size of the wanted signal.
 
 ## Component Selection for Filters
 
@@ -289,18 +289,20 @@ For most embedded ADC applications, Butterworth is the standard choice because t
 
 ### Resistor Tolerance
 
-For filters, use 1% metal film resistors when possible. The cutoff frequency depends directly on the resistor value, so a 5% tolerance resistor creates a 5% uncertainty in $f_c$. For audio or measurement applications, this matters.
+The cutoff frequency depends directly on the resistor value, so a 5% resistor gives a 5% uncertainty in $f_c$. For audio or measurement, use 1% metal film resistors.
 
 ### Capacitor Selection
 
-- **C0G/NP0 ceramic**: Best stability, lowest distortion. Ideal for filter circuits. Available up to about 10 nF.
-- **X7R ceramic**: Good stability, available in larger values. Acceptable for most filters.
-- **X5R/Y5V ceramic**: Capacitance varies significantly with voltage and temperature. Avoid for filter circuits.
-- **Film capacitors**: Excellent for audio filters. Stable and low-distortion.
+The letters on a ceramic capacitor name its material, which decides how well the value holds:
+
+- C0G (also written NP0) ceramic holds its value best, but is mostly made in small values, up to about 10 nF.
+- X7R ceramic is acceptable for most filters and is made in larger values.
+- X5R and Y5V ceramic change value with voltage and temperature. Do not use them in a filter.
+- Film capacitors are stable and suit audio filters.
 
 ### Source Impedance Consideration
 
-The filter's input source must have a low impedance compared to the filter resistor. If the source impedance is comparable to R, it shifts the cutoff frequency. Solution: buffer the source with an op-amp voltage follower (Lesson 5) before the filter.
+The source impedance is the resistance inside whatever drives the filter. It is in series with the filter resistor, so it adds to R and lowers the cutoff frequency. Include it in R when you calculate, or put an op-amp voltage follower (a buffer with a gain of 1) between the source and the filter.
 
 ## Practical Build: RC Low-Pass Filter
 
@@ -311,14 +313,12 @@ The filter's input source must have a low impedance compared to the filter resis
 
 | Component | Quantity | Notes |
 |-----------|----------|-------|
-| Breadboard | 1 | From previous lessons |
+| Breadboard | 1 | |
 | Resistors: 1k, 3.3k, 10k, 33k, 100k ohm | 1 each | 1% preferred |
 | Capacitors: 100 pF, 1 nF, 10 nF, 100 nF, 1 $\mu F$ | 1 each | Ceramic C0G or X7R |
 | Function generator (or MCU generating a square wave) | 1 | For frequency sweep |
 | Oscilloscope (or MCU with ADC for slow signals) | 1 | For measuring output |
-| Digital multimeter | 1 | AC voltage mode |
-| Passive buzzer | 1 | For audio demonstration |
-| LED + 220 ohm resistor | 1 | For low-frequency visual indicator |
+| Passive piezo buzzer | 1 | For the listening test |
 | Jumper wires | Several | Male-to-male |
 
 ### Circuit: Audio Low-Pass Filter
@@ -327,50 +327,52 @@ The filter's input source must have a low impedance compared to the filter resis
 1. **Choose component values**
    For a 1 kHz cutoff: $R = 10k\Omega$, $C = 15\,nF$.
    $$f_c = \frac{1}{2\pi \times 10{,}000 \times 0.000000015} = 1061\,Hz$$
-   If you do not have 15 nF, use 10 nF ($f_c = 1592\,Hz$) or two 10 nF in series plus a 10 nF in parallel for approximately 15 nF. Alternatively, use $R = 3.3k\Omega$ and $C = 47\,nF$ for $f_c = 1027\,Hz$.
+   If you do not have 15 nF, use 10 nF ($f_c = 1592\,Hz$) or two 10 nF in series plus a 10 nF in parallel for approximately 15 nF. Alternatively, use $R = 3.3k\Omega$ and $C = 47\,nF$ for $f_c = 1026\,Hz$.
 
 2. **Build the filter**
    Connect the resistor from the input to the output node. Connect the capacitor from the output node to ground.
 
 3. **Connect a signal source**
-   If you have a function generator, set it to produce a sine wave at 100 Hz, 1V amplitude. If you are using an MCU, generate a PWM signal and vary the frequency.
+   Set a function generator to a sine wave at 100 Hz, 1V amplitude. With an MCU, generate a square wave and change its frequency.
 
 4. **Measure the output at several frequencies**
-   Sweep the input frequency and measure the output amplitude at each point:
+   Change the input frequency in steps and measure the output amplitude at each one:
    - 10 Hz, 50 Hz, 100 Hz, 200 Hz, 500 Hz, 1 kHz, 2 kHz, 5 kHz, 10 kHz, 20 kHz
 
 5. **Record the results**
-   Calculate $V_{out}/V_{in}$ at each frequency. Below $f_c$, the ratio should be close to 1. At $f_c$, it should be about 0.707. Above $f_c$, it drops progressively.
+   Calculate $V_{out}/V_{in}$ at each frequency. It is close to 1 below $f_c$, about 0.707 at $f_c$, and falls above it.
 
 6. **Plot the response**
-   Plot your measurements on a graph with frequency (log scale) on the horizontal axis and $V_{out}/V_{in}$ (or dB) on the vertical axis. You have just made your own Bode plot.
+   Plot $V_{out}/V_{in}$ (or dB) against frequency on a log scale. This graph is your own Bode plot.
 </Steps>
 
 ### Alternative: No Function Generator
 
-If you do not have a function generator or oscilloscope, you can still demonstrate filtering:
+Without a function generator or an oscilloscope:
 
 <Steps>
-1. **Use an MCU to generate PWM**
-   Program an Arduino or STM32 to generate a square wave at a specific frequency on a GPIO pin.
+1. **Use an MCU to generate a square wave**
+   Program an Arduino or STM32 to generate a square wave on a GPIO pin.
 
 2. **Build the RC filter**
-   Connect the filter between the GPIO pin and an ADC input on the same or different MCU.
+   Connect the filter between the GPIO pin and an ADC input.
 
-3. **Read the ADC at different PWM frequencies**
-   At low frequencies, the ADC will read a signal that toggles between high and low. At high frequencies (well above $f_c$), the ADC reads a nearly constant voltage (the average of the square wave, about $V_{CC}/2$).
+3. **Read the ADC at different frequencies**
+   At low frequencies, the ADC reads a signal that changes between high and low. At frequencies well above $f_c$, the ADC reads a nearly constant voltage: the average of the square wave, about $V_{CC}/2$.
 
 4. **Listen to the difference**
-   Connect a passive buzzer after the filter. Generate a square wave at 2 kHz (a clear tone). Now put it through the 1 kHz low-pass filter. The buzzer tone becomes muffled because the harmonics that give the square wave its sharp edges are attenuated.
+   Generate a square wave at 2 kHz and listen to it on a passive piezo buzzer. Then put the 1 kHz low-pass filter between the pin and the buzzer. The tone becomes duller, because the filter attenuates the higher frequencies (harmonics) that make the edges of a square wave sharp. The buzzer loads the filter, so this test is for listening and not for measuring.
 </Steps>
 
 ### Measurement Table
+
+The predictions assume a cutoff of exactly 1 kHz. With 10k and 15 nF it is 1061 Hz, so readings near the cutoff will be slightly higher.
 
 | Frequency (Hz) | Predicted $V_{out}/V_{in}$ | Measured $V_{out}/V_{in}$ | Predicted dB | Measured dB |
 |----------------|---------------------------|--------------------------|-------------|------------|
 | 10 | 1.000 | ________ | 0.0 | ________ |
 | 100 | 0.995 | ________ | -0.04 | ________ |
-| 500 | 0.905 | ________ | -0.87 | ________ |
+| 500 | 0.894 | ________ | -0.97 | ________ |
 | 1000 ($f_c$) | 0.707 | ________ | -3.0 | ________ |
 | 2000 | 0.447 | ________ | -7.0 | ________ |
 | 5000 | 0.196 | ________ | -14.2 | ________ |
@@ -382,11 +384,11 @@ If you do not have a function generator or oscilloscope, you can still demonstra
 
 
 <Card title="Watch Out For These" icon="warning">
-- **Forgetting the anti-aliasing filter**: Sampling without filtering can produce aliased signals that look real but are artifacts. Always filter before the ADC.
-- **Using the wrong capacitor type**: X5R and Y5V ceramic capacitors change value with applied voltage and temperature. Use C0G/NP0 or film capacitors for filter circuits.
-- **Ignoring source impedance**: A high-impedance source shifts the filter's cutoff frequency. Buffer the source if needed.
-- **Single-pole filter for demanding applications**: A first-order RC filter only gives -20 dB/decade. For strong noise rejection, you need second-order (-40 dB/decade) or higher-order active filters.
-- **Filter output driving a low-impedance load**: If the load impedance is comparable to the filter's output impedance, the load changes the filter response. Buffer the filter output with an op-amp if needed.
+- Sampling with no filter before the ADC lets aliases into the data. Software cannot remove them.
+- A cutoff frequency is not a wall. A first-order RC filter still passes 45% of a signal at twice its cutoff. For strong rejection, lower the cutoff or add a second stage.
+- X5R and Y5V ceramic capacitors change value with voltage and temperature, and the cutoff moves with them.
+- The source impedance adds to the filter resistor and lowers the cutoff.
+- A load that takes current from the filter output changes the response. If the load resistance is not at least 10 times the filter resistor, buffer the output with an op-amp.
 </Card>
 
 ## How This Connects to Embedded Systems
@@ -395,12 +397,10 @@ If you do not have a function generator or oscilloscope, you can still demonstra
 
 
 <Card title="Filters Are Everywhere in MCU Design" icon="rocket">
-- **Anti-aliasing before ADC**: The STM32 ADC can sample at up to 2.4 Msps. Without an anti-aliasing filter, any noise above the Nyquist frequency folds into the measurement. A simple RC filter on the ADC input pin solves this.
-- **Debouncing**: A low-pass RC filter on a button input removes high-frequency contact bounce. Combined with Schmitt trigger input (which most MCU GPIO pins have), this gives clean digital transitions.
-- **Audio processing**: If your MCU processes audio (voice recognition, tone detection), you need band-pass filtering to isolate the frequency range of interest.
-- **PWM to analog conversion**: A low-pass filter converts a PWM signal into a smooth analog voltage. This is a poor man's DAC. The cutoff frequency must be well below the PWM frequency for clean output.
-- **EMC compliance**: On production PCBs, filters on power inputs and signal lines help meet electromagnetic compatibility requirements by reducing conducted and radiated emissions.
-- **Sensor noise reduction**: Averaging ADC samples in software is a digital low-pass filter. Combining a hardware RC filter with software averaging provides excellent noise rejection.
+- An STM32 ADC can take a million samples a second, and noise above the Nyquist frequency becomes aliases at any sampling rate. An RC filter at the ADC input pin reduces it.
+- A low-pass RC filter on a button input removes contact bounce, the fast false pulses that a switch makes as it closes.
+- A low-pass filter turns a PWM square wave into a smooth analog voltage. The cutoff must be far below the PWM frequency.
+- Averaging ADC samples in software is a digital low-pass filter. It cannot remove an alias.
 </Card>
 
 ## Summary
@@ -416,14 +416,7 @@ If you do not have a function generator or oscilloscope, you can still demonstra
 | First-order roll-off | Single RC stage | N/A | -20 dB/decade |
 | Second-order roll-off | Two RC stages | N/A | -40 dB/decade |
 
-| Design Parameter | Key Consideration |
-|-----------------|-------------------|
-| Anti-aliasing $f_c$ | At or below $f_{sample}/2$ |
-| Component tolerance | Use 1% resistors, C0G capacitors for precision |
-| Source impedance | Must be low relative to filter R |
-| Load impedance | Must be high relative to filter output impedance |
-
-Next lesson: oscillators and timing circuits. The 555 timer generates precise frequencies using the RC time constants you have been studying, and crystal oscillators provide the stable clock that drives your MCU.
+The oscillators and timing circuits that follow use the same RC time constant to make a frequency, and a crystal to make an exact one.
 
 <AnalogElectronicsComments />
 

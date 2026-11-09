@@ -21,29 +21,27 @@ import { Card, CardGrid, Badge, Steps, LinkButton, FileTree } from '@astrojs/sta
   contributors={frontmatter.contributors}
 />
 
-
-
 import AnalogElectronicsComments from '../../../../components/analog-electronics/AnalogElectronicsComments.astro';
 
-Building an amplifier from discrete transistors requires careful biasing, multiple stages, and resistor networks that drift with temperature. Get the bias wrong and the output clips or distorts; change the transistor and the whole design shifts. An operational amplifier packages all of that complexity into a single IC with predictable, datasheet-guaranteed behavior. With just two external resistors you set the gain, and the circuit works the same whether you use a 5-cent LM358 or a precision OPA2277. In this lesson you will learn five essential op-amp configurations, from inverting amplifiers to comparators, and build a thermistor signal conditioning circuit that maps a weak, nonlinear sensor voltage to the full 0 to 3.3 V range of a microcontroller ADC. #AnalogElectronics #OpAmps #SignalConditioning
+A temperature sensor changes its voltage by only 1.5V across the range you care about, and the reading moves when you connect the sensor to the microcontroller. Another sensor gives a few millivolts that are lost in noise. The signal exists, but it is too small or too weak to measure well. An operational amplifier (op-amp) is a chip that corrects this, and two resistors set how much it amplifies. This lesson gives five op-amp circuits. You build one that makes the voltage of a thermistor (a resistor that changes with temperature) larger and steady for the ADC, the part of a microcontroller that measures a voltage. #AnalogElectronics #OpAmps #SignalConditioning
 
 ## The Ideal Op-Amp
 
-An ideal op-amp has these properties:
+An op-amp has two inputs and one output. It multiplies the difference between its two inputs by a very large number, its gain. To reason about a circuit, begin with a perfect op-amp. Impedance in this table means resistance to current.
 
 | Property | Ideal Value | Why It Matters |
 |----------|-------------|----------------|
-| Open-loop gain | Infinite | Amplifies even the tiniest input difference |
-| Input impedance | Infinite | Draws zero current from the source |
-| Output impedance | Zero | Can drive any load without voltage drop |
+| Open-loop gain (gain with no feedback) | Infinite | Amplifies even the smallest input difference |
+| Input impedance | Infinite | Takes no current from the source |
+| Output impedance | Zero | Drives any load with no loss of voltage |
 | Bandwidth | Infinite | Works at any frequency |
-| Offset voltage | Zero | Output is exactly zero when inputs are equal |
+| Offset voltage | Zero | Output is exactly zero when the inputs are equal |
 
-Real op-amps approximate these ideals well enough for most applications. The LM358 (dual op-amp, 2 per package) is an excellent beginner part because it works from a single supply (3V to 32V), has rail-to-rail input on the negative side, and costs very little.
+Real op-amps are close enough to this for most work. The LM358 (two op-amps in one package) is a good first part: it works from a single supply of 3V to 32V, its inputs and output work down to ground (0V), and it costs very little.
 
 ### Op-Amp Pins
 
-An op-amp has five essential connections:
+An op-amp has five connections:
 
 | Pin | Symbol | Description |
 |-----|--------|-------------|
@@ -55,21 +53,20 @@ An op-amp has five essential connections:
 
 ### The Two Golden Rules
 
-When an op-amp operates with negative feedback (output connected back to the inverting input through a resistor network), these two rules apply:
+A gain that large is useless alone: the smallest input difference sends the output to its limit. So part of the output is connected back to the inverting input. This is negative feedback. If the output is too high, the feedback pushes it down, and the output settles where the two inputs are almost equal. Two rules follow:
 
-1. **No current flows into the inputs.** The input impedance is so high that the input current is effectively zero.
-2. **The op-amp adjusts its output to make both inputs equal.** With negative feedback, $V^+ = V^-$.
+1. **No current flows into the inputs.** The input impedance is so high that the input current is taken as zero.
+2. **The op-amp moves its output until both inputs are equal.** With negative feedback, $V^+ = V^-$.
 
-These two rules let you analyze any op-amp circuit by simple algebra.
+With these two rules and Ohm's law you can work out any of the circuits below.
 
 ## Five Essential Configurations
 
 <InArticleAd />
 
-
 ### 1. Voltage Follower (Buffer)
 
-The simplest op-amp circuit connects the output directly back to the inverting input:
+The simplest op-amp circuit connects the output straight back to the inverting input. Rule 2 then makes the output equal to the input:
 
 ```
          ┌──────────┐
@@ -82,13 +79,13 @@ V_in ──>─┤ +     OUT ├──┬── V_out = V_in
 
 $$V_{out} = V_{in}$$
 
-Gain is exactly 1. So why bother? The buffer transforms a high-impedance source (like a voltage divider or sensor) into a low-impedance output that can drive loads without affecting the source voltage.
+The gain is exactly 1, so the voltage is not changed. What changes is the current. The input takes almost none from the source, and the output can give current to a load. A weak source, such as a voltage divider or a sensor, keeps its voltage because nothing loads it.
 
-**Embedded application**: When you connect a voltage divider to an ADC input, the ADC's sampling capacitor draws a brief current pulse that disturbs the divider voltage. Placing a buffer between the divider and the ADC eliminates this problem. This is the "source impedance" issue mentioned in STM32 ADC lessons.
+In a microcontroller, the ADC input contains a small sampling capacitor. Each measurement takes a short pulse of current to charge it, and that pulse disturbs a voltage divider. A buffer between the divider and the ADC supplies the pulse.
 
 ### 2. Non-Inverting Amplifier
 
-The non-inverting amplifier amplifies the input signal without inverting it:
+The non-inverting amplifier makes the signal larger and keeps its direction. The resistors $R_f$ (feedback resistor) and $R_1$ form a voltage divider that returns a fraction of the output to the inverting input. The op-amp raises its output until that fraction equals $V_{in}$ (rule 2), so the output is larger than the input:
 
 ```
                R_f
@@ -106,40 +103,40 @@ V_in ──>─┤ +    OUT ├──┬── V_out
 
 $$V_{out} = V_{in} \times \left(1 + \frac{R_f}{R_1}\right)$$
 
-The gain is always 1 or greater (you cannot attenuate with this configuration). The input impedance is very high, so it does not load the source.
+The gain is 1 or more. This circuit cannot make a signal smaller. The signal goes straight to an op-amp input, so the source is not loaded.
 
-**Example**: To amplify a sensor signal by a factor of 10, use $R_f = 9k\Omega$ and $R_1 = 1k\Omega$:
+**Example**: To make a sensor signal 10 times larger, use $R_f = 9k\Omega$ and $R_1 = 1k\Omega$:
 
 $$V_{out} = V_{in} \times \left(1 + \frac{9000}{1000}\right) = V_{in} \times 10$$
 
 ### 3. Inverting Amplifier
 
-The inverting amplifier inverts and scales the input:
+Here the signal enters through a resistor $R_{in}$ to the inverting input, and the non-inverting input is at ground. Rule 2 holds the inverting input at 0V. The current that $V_{in}$ pushes through $R_{in}$ cannot enter the op-amp (rule 1), so it flows on through $R_f$, and the output must go negative to carry it:
 
-```
-             R_f
-        ┌────┤├────┐
-        │          │
-        │  ┌──────┐│
-GND ──>─┤ +│ OUT  ├┤──── V_out
-        │  │      │
-V_in ──R_in─┤ -   │
-        │  └──────┘
+```text
+               [Rf]
+          +---/\/\/---+
+          |           |
+          |  ┌-----┐  |
+Vin-[Rin]-+->| -   |  |
+             | OUT +--+--> Vout
+GND -------->| +   |
+             └-----┘
 ```
 
 $$V_{out} = -V_{in} \times \frac{R_f}{R_{in}}$$
 
-The gain can be less than 1 (attenuation), exactly 1, or greater than 1. The input impedance equals $R_{in}$ (lower than the non-inverting configuration).
+The gain can be less than 1, exactly 1, or more than 1. The source must supply current into $R_{in}$, so it is loaded more than with the non-inverting amplifier.
 
-The negative sign means the output is inverted: a positive input produces a negative output. With a single-supply op-amp, the output cannot go below ground (0V), so the inverting amplifier needs a virtual ground or a dual supply to handle negative outputs. For single-supply signal conditioning in embedded systems, the non-inverting configuration is usually preferred.
+The negative sign means that a positive input gives a negative output. An op-amp on a single supply cannot take its output below ground (0V), so this circuit then needs a negative supply as well, or a reference voltage midway between supply and ground. With a single supply, the non-inverting amplifier is usually the better choice.
 
 ### 4. Comparator
 
-When used without feedback (open-loop), an op-amp compares two voltages:
+With no feedback, nothing holds the inputs equal, and the very large gain sends the output to one limit or the other. The op-amp then compares two voltages:
 
 $$V_{out} = \begin{cases} V_{CC} & \text{if } V^+ > V^- \\ 0V & \text{if } V^+ < V^- \end{cases}$$
 
-The output snaps to the supply rail or ground, producing a digital output from analog inputs. This is useful for threshold detection: "is the temperature above 50 degrees?" or "is the light level below a threshold?"
+The output is a yes or a no made from two analog voltages: "is the temperature above 50 degrees?" or "is the light below the set level?" In the drawing, a voltage divider sets the level $V_{ref}$ to compare with.
 
 ```text
   Vcc
@@ -156,11 +153,11 @@ The output snaps to the supply rail or ground, producing a digital output from a
   Vsensor < Vref: Vout = 0V
 ```
 
-**Note**: Dedicated comparator ICs (like LM393) are better for this purpose because they have faster response times and open-collector outputs that interface directly with digital logic. But an op-amp works for slow signals and prototyping.
+A chip made as a comparator (such as the LM393) is faster and its output is made for digital logic. An op-amp is suitable for slow signals and for trying an idea.
 
 ### 5. Differential Amplifier
 
-A differential amplifier amplifies the difference between two input signals while rejecting signals that are common to both inputs (common-mode rejection):
+A sensor at the end of a long cable collects electrical noise, and both of its wires collect the same noise. A differential amplifier amplifies only the difference between its two inputs, $V_2 - V_1$. A voltage that is the same on both inputs, called a common-mode voltage, is rejected:
 
 $$V_{out} = \frac{R_f}{R_1}(V_2 - V_1)$$
 
@@ -180,51 +177,49 @@ V2 o---+--/\/\/--+--->|      |
   Vout = (Rf/R1) x (V2 - V1)
 ```
 
-This is essential for reading sensors in noisy environments. If electrical noise affects both signal wires equally, the differential amplifier cancels it out. Wheatstone bridges (Lesson 9) produce a differential signal that requires this type of amplifier.
+A Wheatstone bridge, the usual circuit for strain gauges and load cells, gives its signal as a small difference between two wires, so it needs this kind of amplifier.
 
-The basic differential amplifier using a single op-amp requires matched resistors for good common-mode rejection. For precision applications, an instrumentation amplifier (three op-amps, or a dedicated IC like the INA128) provides much better performance.
+With one op-amp, the two $R_1$ resistors and the two $R_f$ resistors must be closely matched, or some of the common-mode voltage passes. For precise work, an instrumentation amplifier (three op-amps, or one chip such as the INA128) does much better.
 
 ## Practical Considerations
 
 <InArticleAd />
 
+A real op-amp differs from the ideal one in three ways that you will meet on the bench.
 
 ### Supply Voltage and Output Swing
 
-The LM358 operates from a single supply of 3V to 32V. On a single 5V supply:
+The output cannot go beyond the supply, and for many op-amps it cannot reach the supply. The LM358 on a single 5V supply swings from about 0V to about 3.5V. A signal that should be higher is cut off (clipped) at 3.5V.
 
-- The output can swing from about 0V to about 3.5V (not all the way to 5V)
-- This limits the usable output range for ADC input
-
-**Rail-to-rail op-amps** (like MCP6002, OPA2340) can swing their output to within millivolts of the supply rails. For 3.3V single-supply systems, rail-to-rail op-amps are strongly recommended.
+Rail-to-rail op-amps (such as the MCP6002 and OPA2340) swing to within millivolts of both supply rails. For a 3.3V single supply, use a rail-to-rail op-amp.
 
 ### Bandwidth and Slew Rate
 
-The LM358 has a gain-bandwidth product (GBW) of about 1 MHz. This means:
+An op-amp has less gain to give as the frequency rises. Gain multiplied by bandwidth (the highest frequency it amplifies fully) is a fixed number, the gain-bandwidth product (GBW). For the LM358 it is about 1 MHz:
+
 - At gain = 1, bandwidth is 1 MHz
 - At gain = 10, bandwidth is 100 kHz
 - At gain = 100, bandwidth is 10 kHz
 
-For audio and low-frequency sensor signals, this is plenty. For high-speed signals, you need a faster op-amp.
+For audio and slow sensor signals this is enough.
 
-Slew rate is how fast the output can change: about 0.3 V/us for the LM358. If you need to amplify a fast signal (like a square wave), the output will round off the edges if the slew rate is insufficient.
+Slew rate is how fast the output voltage can change: about 0.3 V/µs for the LM358. A signal with fast edges, such as a square wave, comes out with sloped edges.
 
 ### Stability and Oscillation
 
-Op-amp circuits can oscillate if the feedback path has too much delay or if the load is capacitive. For most breadboard circuits with resistive feedback, this is not a problem. On PCBs, keep feedback traces short and add a small capacitor (10 to 100 pF) across the feedback resistor if you see oscillation.
+An op-amp circuit can oscillate (make a signal of its own) if the feedback is delayed or the load is a capacitor. Keep the feedback tracks short. If the circuit oscillates, add a small capacitor (10 to 100 pF) across the feedback resistor.
 
 ## Practical Build: Thermistor Signal Conditioning
 
 <InArticleAd />
 
-
-This is the key project for this lesson. We will read a thermistor voltage, amplify it to fill the 0 to 3.3V range of an ADC, and add a buffer stage for clean readings.
+You will read the voltage of a thermistor, buffer it so that the reading does not move, and amplify it to use more of the 0 to 3.3V range of an ADC.
 
 ### Components Needed
 
 | Component | Quantity | Notes |
 |-----------|----------|-------|
-| Breadboard | 1 | From previous lessons |
+| Breadboard | 1 | The one from the earlier builds |
 | LM358 dual op-amp | 1 | DIP-8 package |
 | NTC thermistor 10k ohm | 1 | Standard NTC |
 | Resistors: 1k, 2.2k, 4.7k, 10k, 22k, 47k ohm | 2 each | 1/4 watt, 1% tolerance preferred |
@@ -236,34 +231,37 @@ This is the key project for this lesson. We will read a thermistor voltage, ampl
 
 ### The Problem
 
-A 10k NTC thermistor in a voltage divider with a 10k fixed resistor produces a voltage that varies from about 0.4V (hot) to 4.6V (cold) on a 5V supply. But the variation over the useful temperature range (say, 20 to 50 degrees Celsius) might only be 1V to 2.5V. If your ADC input range is 0 to 3.3V with 12-bit resolution (4096 counts), using only 1.5V of the 3.3V range wastes half your resolution.
+An NTC thermistor is a resistor whose resistance falls as it becomes warmer. A 10k NTC thermistor in a voltage divider with a 10k fixed resistor, on a 5V supply, gives from about 0.4V (hot) to 4.6V (cold).
 
-The solution: amplify and offset the signal so that the temperature range of interest fills the entire ADC input range.
+Over the useful range, say 20 to 50 degrees Celsius, the voltage moves only from about 2.8V down to 1.3V. A 12-bit ADC divides its 0 to 3.3V input into 4096 steps. A signal that moves over only 1.5V uses fewer than half of those steps.
+
+The cure is to amplify the signal so that the temperature range you care about covers more of the ADC input range. To use the whole range you would also subtract the lowest voltage first, which this build does not do.
 
 ### Circuit Design
 
-We will use a two-stage approach:
+The circuit has two stages, one in each half of the LM358:
 
 ```text
-  Thermistor       Buffer        Amplifier
-  Divider         (Op-amp A)    (Op-amp B)
-                 ┌--------┐    ┌--------┐
-  VCC--[Rf]--+-->| +  OUT |+-->| +  OUT |--> Vout
-             |   |        |    |        |    (to ADC)
-          [NTC]  | -      |    | -      |
-             |   └---+----┘    └---+----┘
-            GND      |    Rf pot   |
-              (output to   |       |
-               inv. input) +--[R1]-+
-                           |
-                          GND
+ 5V
+  |
+[10K]         op-amp A          op-amp B
+  |          ┌-------┐         ┌-------┐
+  +--------->| +     |    +--->| +     |
+  |          |   OUT +----+    |   OUT +--+--> Vout
+[NTC]    +-->| -     |    | +->| -     |  |   (to ADC)
+  |      |   └-------┘    | |  └-------┘  |
+ GND     +----------------+ +--[Rf pot]---+
+                            |
+                          [R1]
+                            |
+                           GND
 ```
 
 **Stage 1: Voltage follower (buffer)**
-The thermistor divider output connects to the non-inverting input of the first LM358 section, with the output connected back to the inverting input. This isolates the thermistor from the amplifier loading.
+The divider output goes to the non-inverting input of op-amp A, and the output of A is connected back to its inverting input. The thermistor divider now supplies no current, so its voltage does not move.
 
 **Stage 2: Non-inverting amplifier**
-The buffered signal goes to the second LM358 section configured as a non-inverting amplifier with adjustable gain.
+The buffered signal goes to op-amp B, a non-inverting amplifier. A potentiometer as $R_f$ makes the gain adjustable.
 
 ### Build Steps
 
@@ -284,13 +282,13 @@ The buffered signal goes to the second LM358 section configured as a non-inverti
    With the potentiometer at minimum resistance (~0 ohm), gain is about 1. At maximum (10k), gain is $1 + 10k/10k = 2$. For higher gain, replace $R_1$ with a smaller value. With $R_1 = 4.7k$ and $R_f$ (pot) at 10k, gain is $1 + 10k/4.7k \approx 3.1$.
 
 6. **Measure the output**
-   Use your multimeter to measure the voltage at pin 7 (amplifier output). Warm the thermistor by pinching it between your fingers. The voltage should change noticeably as the thermistor heats up.
+   Measure the voltage at pin 7 (amplifier output) with your multimeter. Warm the thermistor between your fingers. The voltage falls as the thermistor warms.
 
 7. **Adjust for your ADC range**
-   If your MCU ADC accepts 0 to 3.3V, adjust the gain so the output stays within this range across your expected temperature span. Measure the output at room temperature and while gently warming the thermistor, then set the potentiometer so the maximum output does not exceed 3.3V.
+   If your MCU ADC accepts 0 to 3.3V, the output must stay inside that range for every temperature you expect. The output is highest when the thermistor is coldest. Set the potentiometer so that this highest output is not above 3.3V.
 
 8. **Verify linearity**
-   Note: the thermistor response is not linear. The op-amp amplifies whatever it receives faithfully. Linearization is typically done in software on the MCU using a lookup table or the Steinhart-Hart equation.
+   The thermistor voltage does not change by equal steps for equal steps of temperature, and the op-amp amplifies exactly what it receives. The correction is usually done in software on the MCU, with a lookup table or the Steinhart-Hart equation.
 </Steps>
 
 ### LM358 Pinout Reference
@@ -313,49 +311,44 @@ The buffered signal goes to the second LM358 section configured as a non-inverti
 | Thermistor divider voltage (room temp, ~25C) | ~2.5V | ________ |
 | Buffer output (pin 1) | Same as divider | ________ |
 | Amplifier output (gain = 2, room temp) | ~5.0V (clipped to ~3.5V by LM358) | ________ |
-| Amplifier output (gain = 1.5, room temp) | ~3.75V | ________ |
+| Amplifier output (gain = 1.2, room temp) | ~3.0V | ________ |
 | Output change when warming thermistor | Decreases (NTC) | ________ |
 | Supply current (total circuit) | Under 5 mA | ________ |
 
 ### Dealing with LM358 Output Limitations
 
-You will notice that the LM358 cannot swing its output all the way to 5V. The maximum is typically about $V_{CC} - 1.5V = 3.5V$. This is actually fine for our purpose, since we want to stay within the 3.3V ADC range. But if you need full rail-to-rail output, consider the MCP6002 (rail-to-rail, works at 3.3V supply) as a drop-in replacement for the LM358 in single-supply circuits.
+The highest LM358 output, about $V_{CC} - 1.5V = 3.5V$, suits this build, because the ADC range ends at 3.3V. For the full range of the supply, the MCP6002 has the same pinout and can replace the LM358.
 
 ## Common Mistakes
 
 <InArticleAd />
 
-
 <Card title="Watch Out For These" icon="warning">
-- **No decoupling capacitor on the supply pins**: An op-amp without a decoupling capacitor can oscillate at high frequency, producing incorrect output and wasting power. Always add 100 nF ceramic between $V_{CC}$ and GND.
-- **Exceeding input common-mode range**: The LM358 inputs can go to ground but not to $V_{CC}$. If you drive the input above about $V_{CC} - 2V$, the output becomes unpredictable. Check the datasheet for your specific op-amp.
-- **Expecting rail-to-rail from a non-rail-to-rail op-amp**: The LM358 output cannot reach $V_{CC}$. If you need full range, use a rail-to-rail op-amp.
-- **Loading the output**: The LM358 can source about 20 mA. Do not try to drive heavy loads (motors, power LEDs) directly from an op-amp output. Use a transistor buffer.
-- **Ignoring gain-bandwidth product**: If your gain is 100 and your signal is 50 kHz, the LM358 cannot keep up. Check that $\text{gain} \times \text{frequency} < \text{GBW}$.
+- An op-amp with no decoupling capacitor on its supply pins can oscillate at a high frequency and give a wrong output. Fit a 100 nF ceramic between $V_{CC}$ and GND.
+- The LM358 inputs work down to ground but not up to $V_{CC}$. An input above about $V_{CC} - 2V$ gives an output you cannot predict. Check the input range in the datasheet of your op-amp.
+- The LM358 can supply about 20 mA. Do not drive a motor or a power LED from an op-amp output. Use a transistor.
+- With a gain of 100 and a 50 kHz signal, the LM358 is too slow. Check that $\text{gain} \times \text{frequency} < \text{GBW}$.
 </Card>
 
 :::tip[Instrument it]
-The instrumentation-amplifier front end in this lesson is exactly what you put ahead of a bridge sensor: a load cell, a strain gauge, or an RTD whose millivolt output would otherwise vanish in noise. Build the in-amp, feed it a load cell, and the amplified signal lands cleanly in an [ESP32 or STM32](/education/sensor-actuator-interfacing-stm32/) ADC (or an external ADS1115 for more bits). From there the calibrated weight or strain can [feed a live readout on siliconwit.io](https://siliconwit.io), turning a textbook op-amp circuit into a working scale.
+The differential and instrumentation amplifiers described in this lesson are what you put ahead of a bridge sensor: a load cell, a strain gauge, or an RTD whose millivolt output would otherwise be lost in noise. Feed an instrumentation amplifier from a load cell and the amplified signal suits an [ESP32 or STM32](/education/sensor-actuator-interfacing-stm32/) ADC (or an external ADS1115 for more bits). From there the calibrated weight or strain can [feed a live readout on siliconwit.io](https://siliconwit.io).
 :::
 
 ## How This Connects to Embedded Systems
 
 <InArticleAd />
 
-
 <Card title="Op-Amps Between Sensors and ADCs" icon="rocket">
-- **ADC source impedance**: Most MCU ADCs require a low-impedance source to charge the internal sampling capacitor quickly. A voltage follower (buffer) solves this. The STM32 reference manual recommends a source impedance below 10k ohm for 12-bit accuracy.
-- **Signal scaling**: A sensor that outputs 0 to 200 mV needs to be amplified to 0 to 3.3V for a 12-bit ADC. A non-inverting amplifier with gain of 16.5 does this.
-- **Comparators for threshold detection**: An op-amp comparator can generate an interrupt-triggering signal when a sensor crosses a threshold, without any MCU processing overhead.
-- **Active filters**: Op-amps combined with resistors and capacitors create active filters (Lesson 7) that provide sharper cutoff characteristics than passive RC filters.
-- **Current sensing**: A small shunt resistor in series with a load produces a voltage proportional to current. A differential amplifier reads this voltage while rejecting common-mode noise.
-- **DAC output buffering**: If your MCU has a DAC output, buffering it with an op-amp ensures the output voltage remains accurate under load.
+- ADC source impedance. The STM32 reference manual recommends a source impedance below 10k ohm for 12-bit accuracy. A voltage follower gives it.
+- Signal scaling. A sensor that gives 0 to 200 mV must become 0 to 3.3V for the ADC. A non-inverting amplifier with a gain of $3.3 / 0.2 = 16.5$ does this.
+- Threshold detection. A comparator can raise an interrupt in the MCU when a sensor passes a set level, so the MCU does not need to keep measuring.
+- Active filters. An op-amp with resistors and capacitors makes a filter with a sharper cutoff than an RC filter alone.
+- Current sensing. A small resistor in series with a load (a shunt) gives a voltage in proportion to the current. A differential amplifier reads it.
 </Card>
 
 ## Summary
 
 <InArticleAd />
-
 
 | Configuration | Gain Formula | Key Use |
 |--------------|-------------|---------|
@@ -370,14 +363,12 @@ The instrumentation-amplifier front end in this lesson is exactly what you put a
 | Supply range | 3 to 32V | 1.8 to 6V |
 | Output swing | 0 to $V_{CC}$-1.5V | Rail-to-rail |
 | GBW | 1 MHz | 1 MHz |
-| Slew rate | 0.3 V/us | 0.6 V/us |
+| Slew rate | 0.3 V/µs | 0.6 V/µs |
 | Cost | Very low | Low |
 
-Next lesson: power supply design. Every circuit needs clean, stable power. We will build a regulated 3.3V supply from a 9V battery and understand why decoupling matters so much.
+Every circuit here needs clean, steady power. Power supply design, which comes next, builds a regulated 3.3V supply from a 9V battery.
 
 <AnalogElectronicsComments />
-
-
 
 <InArticleAd />
 <TawkWidget />

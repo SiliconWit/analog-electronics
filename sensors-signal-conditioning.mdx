@@ -25,33 +25,31 @@ import { Card, CardGrid, Badge, Steps, LinkButton, FileTree } from '@astrojs/sta
 
 import AnalogElectronicsComments from '../../../../components/analog-electronics/AnalogElectronicsComments.astro';
 
-A sensor converts a physical quantity (temperature, light, pressure, strain) into an electrical signal. But that raw signal is rarely ready for a microcontroller's ADC. It might be too small (millivolts), too noisy, have a DC offset, or change with the wrong polarity. Signal conditioning is the art of transforming the raw sensor output into a clean signal that fills the ADC's input range and accurately represents the measured quantity. This lesson ties together everything you have learned in this course. #AnalogElectronics #Sensors #SignalConditioning
+A strain gauge on a loaded beam changes its output by 2 millivolts. A microcontroller that reads it directly sees two or three counts of change, mixed with noise, and the measurement is useless. The sensor is not at fault. Its signal is too small, too noisy or in the wrong range for the ADC (analog to digital converter) that must read it. Signal conditioning is the circuit between the sensor and the ADC that corrects this. This lesson joins the dividers, op-amps and filters of this course into one measurement circuit. #AnalogElectronics #Sensors #SignalConditioning
 
 ## The Signal Conditioning Chain
 
-Every sensor-to-digital conversion follows a similar path:
+Almost every measurement passes through the same six stages:
 
 <Steps>
 1. **Sensor**
-   Converts a physical quantity into an electrical signal (resistance change, voltage, current).
+   Turns a physical quantity into an electrical one: a resistance, a voltage or a current.
 
 2. **Excitation**
-   Provides a stable voltage or current to the sensor (voltage divider, constant current source, Wheatstone bridge).
+   Gives the sensor the steady voltage or current it needs to work. A resistance cannot be read until a current passes through it.
 
 3. **Amplification**
-   Increases the signal amplitude to match the ADC input range (op-amp, instrumentation amplifier).
+   Makes a small signal large enough to use most of the ADC input range.
 
 4. **Filtering**
-   Removes noise and prevents aliasing (RC low-pass filter, active filter).
+   Removes noise before it is sampled (an RC low-pass filter).
 
 5. **Protection**
-   Limits the voltage to the ADC's safe input range (clamping diodes, Zener, series resistor).
+   Keeps the voltage inside the range that is safe for the ADC pin (a series resistor and clamping diodes).
 
 6. **ADC Sampling**
-   Converts the conditioned analog signal to a digital value for processing by the MCU.
+   Turns the conditioned voltage into a number for the MCU.
 </Steps>
-
-Each stage uses concepts from the previous lessons in this course. This lesson shows how they combine into a complete measurement system.
 
 ## Common Sensor Types
 
@@ -60,18 +58,18 @@ Each stage uses concepts from the previous lessons in this course. This lesson s
 
 ### Resistive Sensors
 
-These sensors change their resistance in response to a physical quantity:
+These sensors change their resistance with a physical quantity:
 
 | Sensor | Measures | Resistance Change | Typical Range |
 |--------|----------|-------------------|--------------|
 | NTC thermistor | Temperature | Decreases with heat | 100 ohm to 1M ohm |
 | PTC thermistor | Temperature | Increases with heat | Varies |
-| LDR (photoresistor) | Light intensity | Decreases with light | 1k to 10M ohm |
-| Strain gauge | Mechanical strain | Changes by 0.1 to 0.3% | 120 or 350 ohm base |
+| LDR (light dependent resistor) | Light intensity | Decreases with light | 1k to 10M ohm |
+| Strain gauge | Stretching of a part under load | Changes by 0.1 to 0.3% | 120 or 350 ohm base |
 | Potentiometer | Position/angle | Linear with position | Specified value |
 | Flex sensor | Bending | Increases with bend | 10k to 100k ohm |
 
-Resistive sensors are read by placing them in a voltage divider or Wheatstone bridge and measuring the resulting voltage.
+A resistive sensor is read by placing it in a voltage divider or a Wheatstone bridge and measuring the voltage.
 
 ### Voltage-Output Sensors
 
@@ -81,22 +79,22 @@ Some sensors produce a voltage directly:
 |--------|----------|-------------|
 | Thermocouple | Temperature | Microvolts to millivolts |
 | Piezoelectric | Vibration, pressure | Millivolts (AC) |
-| Hall effect | Magnetic field | 0 to $V_{CC}$ (ratiometric) |
+| Hall effect | Magnetic field | 0 to $V_{CC}$ |
 | Microphone (electret) | Sound pressure | Millivolts (AC) |
-| Photodiode | Light intensity | Nanoamps to microamps (current mode) |
+| Photodiode | Light intensity | A current of nanoamps to microamps |
 
-These typically require amplification and possibly level shifting before ADC input.
+Most of these need amplification before the ADC.
 
 ## Thermistor Circuits
 
 <InArticleAd />
 
 
-The NTC (Negative Temperature Coefficient) thermistor is the most common temperature sensor for hobbyist and embedded projects. Its resistance decreases as temperature increases, following an exponential relationship.
+A thermistor is a resistor whose value changes strongly with temperature. In the NTC (Negative Temperature Coefficient) type, the most common low-cost temperature sensor, the resistance falls as the temperature rises. The fall is not a straight line: it is steep when cold and gentle when hot.
 
 ### Thermistor in a Voltage Divider
 
-The simplest thermistor circuit uses a fixed resistor and the thermistor in a voltage divider:
+The simplest thermistor circuit is a voltage divider made of a fixed resistor and the thermistor:
 
 ```text
     VCC (3.3V)
@@ -109,116 +107,114 @@ The simplest thermistor circuit uses a fixed resistor and the thermistor in a vo
       |
      GND
 
-  Cold (0C):  NTC=27K, Vout=2.42V
+  Cold (0C):  NTC=34K, Vout=2.54V
   Room (25C): NTC=10K, Vout=1.65V
   Hot (50C):  NTC=3.6K, Vout=0.87V
 ```
 
 $$V_{out} = V_{CC} \times \frac{R_{thermistor}}{R_{fixed} + R_{thermistor}}$$
 
-When the thermistor is cold (high resistance), $V_{out}$ is close to $V_{CC}$. When hot (low resistance), $V_{out}$ drops toward 0V.
+When the thermistor is cold (high resistance), $V_{out}$ is close to $V_{CC}$. When it is hot (low resistance), $V_{out}$ falls toward 0V.
 
 ### Choosing the Fixed Resistor
 
-For maximum sensitivity, choose the fixed resistor equal to the thermistor's resistance at the midpoint of your measurement range. For a 10k NTC thermistor at 25 degrees Celsius:
+The output changes most for each degree when the fixed resistor equals the resistance of the thermistor at the middle of the range you measure. For a 10k NTC thermistor and a 10k fixed resistor:
 
 - At 25C: $R_{th} = 10k\Omega$, $V_{out} = V_{CC}/2$
-- At 0C: $R_{th} \approx 27.3k\Omega$, $V_{out} = 0.73 \times V_{CC}$
+- At 0C: $R_{th} \approx 33.6k\Omega$, $V_{out} = 0.77 \times V_{CC}$
 - At 50C: $R_{th} \approx 3.6k\Omega$, $V_{out} = 0.26 \times V_{CC}$
 
-A 10k fixed resistor gives a useful voltage swing of about 0.47 $\times V_{CC}$ over the 0 to 50C range.
+From 0 to 50C the output moves by about $0.51 \times V_{CC}$, half of the supply.
 
 ### Steinhart-Hart Equation
 
-The relationship between thermistor resistance and temperature is non-linear. The Steinhart-Hart equation provides an accurate model:
+Because the thermistor curve is not a straight line, the program needs an equation to turn a resistance into a temperature. The Steinhart-Hart equation is an accurate one:
 
 $$\frac{1}{T} = A + B \ln(R) + C [\ln(R)]^3$$
 
 Where:
-- $T$ is temperature in Kelvin
-- $R$ is thermistor resistance in ohms
-- $A$, $B$, $C$ are coefficients specific to the thermistor (from the datasheet)
+- $T$ is temperature in kelvin (degrees Celsius plus 273.15)
+- $R$ is thermistor resistance in ohms, and $\ln$ is the natural logarithm
+- $A$, $B$, $C$ are three constants for the thermistor, from its datasheet
 
-A simpler (less accurate) approximation uses the B-parameter:
+A simpler, less accurate equation needs only one constant, called B:
 
 $$\frac{1}{T} = \frac{1}{T_0} + \frac{1}{B} \ln\left(\frac{R}{R_0}\right)$$
 
 Where $T_0 = 298.15K$ (25C), $R_0 = 10k\Omega$ (resistance at $T_0$), and $B \approx 3950$ for a typical 10k NTC.
 
-This calculation is typically done in software on the MCU after the ADC reads the voltage.
+The MCU does this calculation in software after the ADC has read the voltage.
 
 ## Light Dependent Resistor (LDR)
 
 <InArticleAd />
 
 
-An LDR (photoresistor) changes resistance with light intensity. In darkness, resistance is very high (1M ohm or more). In bright light, resistance drops to a few hundred ohms.
+The resistance of an LDR falls as the light on it becomes brighter. In darkness it is 1M ohm or more. In bright light it is a few hundred ohms.
 
 ### LDR Voltage Divider
 
+```text
+    VCC
+     |
+   [Rf] 10K (fixed)
+     |
+     +------> Vout (to ADC)
+     |
+   [LDR]
+     |
+    GND
 ```
-VCC ── R_fixed (10k) ──┬── V_out (to ADC)
-                       │
-                       LDR
-                       │
-                      GND
-```
 
-In bright light: LDR resistance is low, $V_{out}$ is low.
-In darkness: LDR resistance is high, $V_{out}$ is high.
+In bright light the LDR resistance is low, so $V_{out}$ is low. In darkness it is high, so $V_{out}$ is high. Exchange the LDR and the fixed resistor to reverse this.
 
-Swapping the LDR and fixed resistor inverts this relationship.
-
-LDRs are slow (response time 10 to 100 ms) and not very accurate, but they are cheap and easy to use for light/dark detection, automatic brightness control, and simple light meters.
+An LDR is slow (it needs 10 to 100 ms to respond) and not accurate. It is cheap, and good enough to detect light and dark or to adjust the brightness of a display.
 
 ## The Wheatstone Bridge
 
 <InArticleAd />
 
 
-For sensors with very small resistance changes (like strain gauges, which change by only 0.1 to 0.3%), a simple voltage divider lacks sensitivity. The Wheatstone bridge solves this by measuring the difference between two voltage dividers.
+A strain gauge changes its resistance by only 0.1 to 0.3%. In a voltage divider, that small change sits on top of a large steady voltage and is hard to amplify. The Wheatstone bridge solves this. It measures the difference between two voltage dividers, so the steady voltage cancels.
 
 ### Bridge Circuit
 
 ```text
             VCC (5V)
-             |
-       ┌-----+-----┐
-       |            |
-     [R1] 350     [R2] 350
-       |            |
-  Va --+            +-- Vb
-       |            |
-     [R3] Sensor  [R4] 350
-     (strain gauge)  |
-       |            |
-       └-----+-----┘
-             |
-            GND
+               |
+        +------+------+
+        |             |
+      [R1] 350      [R2] 350
+        |             |
+   Va o-+             +-o Vb
+        |             |
+      [R3] gauge    [R4] 350
+        |             |
+        +------+------+
+               |
+              GND
 
   Vbridge = Va - Vb
-  Balanced: Va = Vb, Vbridge = 0
-  Sensor change: small differential
-  output (millivolts)
+  Balanced: Va = Vb, so Vbridge = 0
 ```
 
 The bridge output voltage is the difference between the two midpoints:
 
 $$V_{bridge} = V_a - V_b = V_{CC} \left(\frac{R3}{R1 + R3} - \frac{R4}{R2 + R4}\right)$$
 
-When the bridge is balanced ($R1/R3 = R2/R4$), the output is zero. A small change in one resistor (the sensor) produces a small but measurable differential voltage.
+When the bridge is balanced ($R1/R3 = R2/R4$), the output is zero. A small change in the sensor resistor then gives a small voltage that begins from zero.
 
 ### Strain Gauge Example
 
-A strain gauge has a nominal resistance of 350 ohm and a gauge factor of 2. Under a strain of 1000 microstrain ($\epsilon = 0.001$):
+Strain ($\epsilon$) is how much a part stretches, as a fraction of its length. One microstrain is one millionth. The gauge factor (GF) says how much the gauge resistance changes for a given strain. A strain gauge has a resistance of 350 ohm and a gauge factor of 2. Under a strain of 1000 microstrain ($\epsilon = 0.001$):
 
 $$\Delta R = R \times GF \times \epsilon = 350 \times 2 \times 0.001 = 0.7\,\Omega$$
 
-That is a change of 0.2%. In a voltage divider with a 5V supply, this produces a voltage change of only about 5 mV, which is easily overwhelmed by noise. In a Wheatstone bridge with a differential amplifier, this signal can be cleanly extracted and amplified.
+That is a change of 0.2%. In a voltage divider on a 5V supply, it changes the output by only about 2.5 mV on top of a steady 2.5V. A gain of 100 would make the 2.5 mV useful, but it would also try to make the 2.5V into 250V. The Wheatstone bridge removes the steady 2.5V, so a differential amplifier (one that amplifies the difference between two inputs) can amplify the small change alone.
 
 ### Bridge Sensitivity
 
-For a single active element (quarter bridge, where one resistor is the sensor and the other three are fixed):
+A bridge in which one resistor is the sensor and the other three are fixed is called a quarter bridge. Its output is approximately:
 
 $$V_{out} \approx \frac{V_{CC}}{4} \times \frac{\Delta R}{R}$$
 
@@ -226,69 +222,68 @@ For the strain gauge example:
 
 $$V_{out} \approx \frac{5}{4} \times \frac{0.7}{350} = 1.25 \times 0.002 = 2.5\,mV$$
 
-This small signal requires careful amplification.
+The change is the same 2.5 mV as in the divider. The bridge does not make the signal larger. It removes the steady voltage, so that an amplifier can.
 
 ## Instrumentation Amplifier
 
 <InArticleAd />
 
 
-The instrumentation amplifier (INA) is a specialized high-gain differential amplifier designed for measuring small signals in noisy environments. It amplifies the difference between its two inputs while rejecting common-mode noise.
+An instrumentation amplifier (INA) is a differential amplifier with a high gain, made for small signals in noisy places. It amplifies the difference between its two inputs and rejects common-mode noise, which is noise that appears equally on both wires.
 
 ### Three Op-Amp Instrumentation Amplifier
 
 The classic instrumentation amplifier uses three op-amps:
 
-- **Two input buffer amplifiers** (non-inverting configuration) provide high input impedance and initial gain
-- **One difference amplifier** subtracts the two buffered signals and provides the final output
+- Two input buffers, so that the amplifier takes almost no current from the bridge.
+- One difference amplifier, which subtracts the two buffered signals.
 
-The gain is typically set by a single resistor ($R_G$):
+One resistor ($R_G$) sets the gain:
 
 $$G = 1 + \frac{2R}{R_G}$$
 
-Where $R$ is a fixed internal resistor value.
+Where $R$ is a fixed resistor inside the amplifier.
 
 ### Dedicated INA ICs
 
-For production designs, dedicated instrumentation amplifier ICs are preferred over discrete op-amp implementations:
+In a product, a single-chip instrumentation amplifier is better than one built from separate op-amps, because its internal resistors are matched:
 
 | Part | Gain Range | Supply | Key Feature |
 |------|-----------|--------|-------------|
 | INA128 | 1 to 10,000 | dual supply | General purpose, low noise |
 | INA333 | 1 to 1,000 | single supply | Low power, rail-to-rail |
 | AD620 | 1 to 10,000 | dual supply | Industry standard, low cost |
-| INA219 | Fixed | single supply | Integrated ADC, I2C output |
 
-For breadboard prototyping with the LM358, you can build a simple differential amplifier (Lesson 5) that works adequately for signals above 10 mV. For microvolt-level signals (thermocouples, strain gauges), a dedicated INA is necessary.
+On a breadboard, a differential amplifier built from an LM358 op-amp is good enough for signals above 10 mV. Signals of microvolts (thermocouples, strain gauges) need a dedicated INA.
 
 ## Signal Conditioning Design Process
 
 <InArticleAd />
 
 
-Here is a systematic approach to designing a signal conditioning circuit:
+Design a signal conditioning circuit in this order:
 
 <Steps>
-1. **Characterize the sensor output**
-   What is the voltage range? What is the source impedance? Is the signal differential or single-ended? What is the frequency content?
+1. **Describe the sensor output**
+   What is its voltage range? How much resistance is in series with it (its source impedance)? Is it one voltage or a difference between two? How fast does it change?
 
-2. **Determine the ADC requirements**
-   What is the ADC input range (0 to 3.3V, 0 to 5V)? What is the ADC resolution (10-bit, 12-bit)? What is the maximum source impedance the ADC can handle?
+2. **Find the ADC requirements**
+   What is the ADC input range (0 to 3.3V, 0 to 5V)? What is its resolution (10-bit, 12-bit)? What source impedance does it accept?
 
 3. **Calculate the required gain**
    $$G = \frac{V_{ADC,max}}{V_{sensor,max}}$$
 
 4. **Design the amplifier stage**
-   Choose non-inverting for single-ended signals, differential/INA for bridge sensors. Select resistor values for the required gain.
+   Use a non-inverting amplifier for a single voltage, and a differential amplifier or INA for a bridge. Choose the resistors for the gain.
 
 5. **Add filtering**
-   Place a low-pass filter after the amplifier with cutoff frequency at or below $f_{sample}/2$. This serves as the anti-aliasing filter.
+   Place a low-pass filter after the amplifier, with its cutoff frequency at or below $f_{sample}/2$ and as low as the signal allows.
 
 6. **Add protection**
-   Place series resistors (1k to 10k) and clamping diodes at the ADC input to protect against overvoltage. Many MCUs have internal clamping diodes, but external protection adds a safety margin.
+   Place a series resistor (1k to 10k) and clamping diodes at the ADC input. Many MCUs have clamping diodes inside, but external ones add margin.
 
 7. **Verify the design**
-   Measure the output at known sensor values. Compare with your calculated expected values. Check noise level with an oscilloscope if available.
+   Measure the output at known sensor values and compare with your calculation. Look at the noise with an oscilloscope if you have one.
 </Steps>
 
 ## Practical Build: Complete Temperature Measurement Circuit
@@ -296,90 +291,91 @@ Here is a systematic approach to designing a signal conditioning circuit:
 <InArticleAd />
 
 
-This project combines a thermistor voltage divider, an op-amp buffer, a non-inverting amplifier, and an RC filter into a complete signal conditioning chain.
+This build joins a thermistor voltage divider, an op-amp buffer, a second op-amp stage and an RC filter into one signal conditioning chain.
 
 ### Components Needed
 
 | Component | Quantity | Notes |
 |-----------|----------|-------|
-| Breadboard | 1 | From previous lessons |
+| Breadboard | 1 | |
 | LM358 dual op-amp | 1 | DIP-8 package |
 | NTC thermistor 10k ohm | 1 | Standard NTC |
 | Resistors: 1k, 3.3k, 4.7k, 10k, 22k ohm | 2 each | 1% metal film preferred |
 | Capacitor 100 nF ceramic | 3 | For decoupling and filtering |
 | Capacitor 10 nF ceramic | 1 | For anti-aliasing filter |
 | Potentiometer 10k ohm | 1 | For gain adjustment |
-| 5V regulated supply | 1 | LM1117 circuit from Lesson 6, or USB |
+| 5V supply and 3.3V regulated supply | 1 each | 5V from USB, 3.3V from the LM1117 regulator circuit of the power supply lesson |
 | Digital multimeter | 1 | DC voltage mode |
 | Cup of hot water and ice water (optional) | 1 each | For temperature range testing |
 | Jumper wires | Several | Male-to-male |
 
 ### The Design
 
-**Goal**: Read temperature from 0 to 100 degrees Celsius and output 0 to 3.3V for a 12-bit ADC.
+**Goal**: Read temperature from 0 to 100 degrees Celsius and output a voltage inside the 0 to 3.3V range of a 12-bit ADC.
 
 **Stage 1: Thermistor voltage divider**
-- 10k fixed resistor + 10k NTC thermistor
-- At 25C: $V_{out} \approx 2.5V$
-- At 0C: $V_{out} \approx 3.65V$
-- At 100C: $V_{out} \approx 0.34V$
-- The voltage range is about 3.3V, which is convenient
+- 10k fixed resistor + 10k NTC thermistor, powered from 3.3V
+- At 25C: $V_{out} \approx 1.65V$
+- At 0C: $V_{out} \approx 2.54V$
+- At 100C: $V_{out} \approx 0.22V$ (the thermistor is about 700 ohm)
+- The output stays between about 0.2V and 2.5V, inside the ADC range
 
 **Stage 2: Buffer (Op-amp A of LM358)**
-- Voltage follower isolates the thermistor from the amplifier
+- A voltage follower (gain 1), so that the stages after it take no current from the divider
+- The LM358 runs from 5V. Its inputs and output work only up to about $V_{CC} - 1.5V$, so on 5V it passes 0 to 3.5V. On a 3.3V supply it would cut the signal off above about 1.8V
 
 **Stage 3: Gain stage (Op-amp B of LM358)**
-- Since the thermistor divider already produces approximately 0 to 3.3V over the 0 to 100C range, we can set the gain close to 1. For a narrower range (20 to 50C), we would increase the gain and add an offset.
-- For this build, use gain = 1 (second buffer) to demonstrate the full chain cleanly
+- The divider output is already inside the 0 to 3.3V ADC range from 0 to 100C, so this build uses a gain of 1 (a second buffer) to show the whole chain
+- For a narrower range (20 to 50C), you would raise the gain and add an offset
 
 **Stage 4: Anti-aliasing filter**
 - RC low-pass at the output: $R = 3.3k\Omega$, $C = 100\,nF$
 - $f_c = \frac{1}{2\pi \times 3300 \times 0.0000001} = 482\,Hz$
-- This is adequate for temperature measurement (which changes slowly)
+- A temperature changes slowly, so a larger capacitor would also work and would remove more noise
 
 ```text
-  VCC         Buffer       Amplifier     Filter
-   |        ┌------┐     ┌------┐
- [Rf]       |      |     |      |  [R]3.3K
-   +------->|+ OUT-+---->|+ OUT-+--/\/\--+->ADC
-   |        |      |     |      |        |
- [NTC]   +->|- ---┘   +->|- ---┘    [C]100nF
-   |     |  └------┘   |  └------┘      |
-  GND    |  (LM358 A)  |  (LM358 B)    GND
-         |              |
-      (output to     [R1]+[Rf pot]
-       inv. input)    to GND
+ 3.3V
+  |
+ [Rf] 10K
+  |                          [R] 3.3K
+  +---[buffer A]---[stage B]---/\/\/---+---> ADC
+  |    gain 1       gain 1             |
+ [NTC]                              [C] 100nF
+  |                                    |
+ GND                                  GND
+
+ A and B are the two op-amps of one LM358.
 ```
 
 ### Build Steps
 
 <Steps>
 1. **Build the regulated power supply**
-   Use the 3.3V regulator from Lesson 6, or a 5V USB supply. Place 100 nF decoupling capacitors at the supply points.
+   Use a 5V USB supply for the LM358. Feed the LM1117 3.3V regulator from the same 5V to make a 3.3V rail for the thermistor divider. Place 100 nF decoupling capacitors at the supply points.
 
 2. **Build the thermistor divider**
-   Connect a 10k fixed resistor from VCC (use 3.3V if you want the output to stay within 3.3V range, or 5V and accept that some of the range will be above 3.3V) to a node. Connect the 10k NTC thermistor from that node to ground.
+   Connect a 10k fixed resistor from the 3.3V rail to a node. Connect the 10k NTC thermistor from that node to ground. The 3.3V rail keeps the output inside the ADC range and inside what the LM358 can pass.
 
 3. **Connect the buffer**
-   Wire the divider output to pin 3 (non-inverting input A) of the LM358. Connect pin 1 (output A) to pin 2 (inverting input A). Power the LM358 with VCC on pin 8, GND on pin 4, and a 100 nF decoupling capacitor.
+   Wire the divider output to pin 3 (non-inverting input A) of the LM358. Connect pin 1 (output A) to pin 2 (inverting input A). Power the LM358 with 5V on pin 8, GND on pin 4, and a 100 nF decoupling capacitor.
 
 4. **Connect the amplifier/second buffer**
-   Wire pin 1 (buffer output) to pin 5 (non-inverting input B). For a unity-gain buffer: connect pin 7 (output B) to pin 6 (inverting input B). For adjustable gain: connect a 10k resistor from pin 6 to GND, and a 10k potentiometer from pin 6 to pin 7.
+   Wire pin 1 (buffer output) to pin 5 (non-inverting input B). For a gain of 1, connect pin 7 (output B) to pin 6 (inverting input B). For adjustable gain, connect a 10k resistor from pin 6 to GND and a 10k potentiometer from pin 6 to pin 7.
 
 5. **Add the anti-aliasing filter**
    Connect a 3.3k resistor from pin 7 (amplifier output) to the final output node. Connect a 100 nF capacitor from the output node to ground.
 
 6. **Add protection (optional)**
-   If connecting to a real MCU ADC, add a 1k series resistor at the very end, followed by two Schottky diodes: one from the signal to VCC (clamps high), one from GND to the signal (clamps low). This prevents the ADC input from exceeding the safe range.
+   Before a real MCU ADC pin, add a 1k series resistor at the very end, followed by two Schottky diodes: one from the signal to the 3.3V rail of the MCU, and one from GND to the signal. They keep the ADC input inside its safe range.
 
 7. **Measure at room temperature**
-   Record the voltage at the thermistor divider output, the buffer output, the amplifier output, and the filter output. They should all be very close (since gain is approximately 1). Typical room temperature reading with 3.3V supply: about 1.65V.
+   Record the voltage at the divider output, the buffer output, the amplifier output and the filter output. All four are nearly equal, because the gain is 1. At room temperature on a 3.3V supply, expect about 1.65V.
 
 8. **Test with hot water**
-   Dip the thermistor in warm water (be careful with the wiring). The voltage should decrease (NTC thermistor: lower resistance when hot, lower voltage in the bottom position of the divider). Record the voltage.
+   Dip the thermistor in warm water and keep the bare wires dry. The voltage falls, because a hot NTC thermistor has a lower resistance and it is the lower part of the divider. Record the voltage.
 
 9. **Test with ice water**
-   Dip the thermistor in ice water. The voltage should increase. Record the voltage.
+   Dip the thermistor in ice water. The voltage rises. Record the voltage.
 
 10. **Calculate temperature from voltage**
     Use the thermistor B-parameter equation to convert measured voltage back to temperature:
@@ -395,8 +391,8 @@ This project combines a thermistor voltage divider, an op-amp buffer, a non-inve
 | Buffer output | Same as divider | ________ |
 | Amplifier output (gain=1) | Same as buffer | ________ |
 | Filter output | Same as amplifier (DC) | ________ |
-| Hot water (~50C) output | ~0.56V (3.3V supply) | ________ |
-| Ice water (~0C) output | ~2.42V (3.3V supply) | ________ |
+| Hot water (~50C) output | ~0.87V (3.3V supply) | ________ |
+| Ice water (~0C) output | ~2.54V (3.3V supply) | ________ |
 | Calculated resistance (room temp) | ~10k ohm | ________ |
 | Calculated temperature | ~25C | ________ |
 
@@ -414,8 +410,6 @@ If you have an Arduino, STM32 Blue Pill, or any MCU with an ADC:
 7. Print the temperature to a serial terminal
 </Steps>
 
-This is exactly the signal path used in production temperature measurement systems, from industrial process control to weather stations to HVAC systems. The principles are identical whether you are building on a breadboard or designing a multi-layer PCB.
-
 ## Noise Reduction Techniques
 
 <InArticleAd />
@@ -425,22 +419,22 @@ This is exactly the signal path used in production temperature measurement syste
 
 | Technique | How It Helps |
 |-----------|-------------|
-| Shielded cables | Blocks electromagnetic interference from reaching sensor wires |
-| Twisted pair wiring | Cancels induced noise (both wires pick up the same noise, differential amplifier rejects it) |
-| Proper grounding | Star ground topology prevents ground loops that inject noise |
-| Decoupling capacitors | Provide clean local power to amplifier stages |
-| Physical separation | Keep analog sensor circuits away from digital switching circuits, motors, and power supplies |
+| Shielded cables | A metal screen around the wires keeps outside interference away from them |
+| Twisted pair wiring | Both wires pick up the same noise, and a differential amplifier rejects it |
+| Star grounding | All grounds meet at one point, so no noise current flows in a loop of ground wire |
+| Decoupling capacitors | Give each amplifier stage a clean supply |
+| Physical separation | Keep sensor circuits away from digital circuits, motors and power supplies |
 
 ### Software Techniques
 
 | Technique | How It Helps |
 |-----------|-------------|
 | Averaging | Take N samples and compute the mean. Reduces random noise by $\sqrt{N}$ |
-| Median filtering | Take N samples and use the median. Rejects spike noise (outliers) |
-| Exponential moving average | $y_n = \alpha \cdot x_n + (1-\alpha) \cdot y_{n-1}$. Simple, memory-efficient low-pass filter |
-| Oversampling | Sample at a higher rate than needed, then average. Each 4x oversampling adds 1 bit of effective resolution |
+| Median filtering | Take N samples and use the middle value. Rejects single wrong samples (spikes) |
+| Exponential moving average | $y_n = \alpha \cdot x_n + (1-\alpha) \cdot y_{n-1}$. A low-pass filter that needs one stored value |
+| Oversampling | Sample faster than needed, then average. Each 4x of oversampling adds 1 bit of effective resolution |
 
-The best approach combines both: hardware filtering removes noise before the ADC, and software filtering cleans up the remaining noise in the digital domain.
+Use both. Hardware filtering removes noise before the ADC, where aliases begin, and software filtering reduces the noise that remains.
 
 ## Common Mistakes
 
@@ -448,16 +442,16 @@ The best approach combines both: hardware filtering removes noise before the ADC
 
 
 <Card title="Watch Out For These" icon="warning">
-- **No buffer before the ADC**: The ADC's sampling capacitor draws current pulses that disturb high-impedance sources like voltage dividers. Buffer the signal with an op-amp voltage follower.
-- **Missing anti-aliasing filter**: Without a low-pass filter before the ADC, high-frequency noise aliases into the measurement band and cannot be removed by software.
-- **Using a long wire to the sensor**: Long wires act as antennas, picking up 50/60 Hz mains hum and RF interference. Keep wires short, use shielded cable for distances over 30 cm, and filter at the ADC input.
-- **Ground loops**: Connecting ground at multiple points in a circuit can create loops that inject noise. Use a single-point (star) ground connection.
-- **Amplifier saturation**: If the amplifier gain is too high, the output clips at the supply rail and you lose information. Always verify that the output stays within the supply range across the full sensor range.
-- **Ignoring self-heating**: Passing too much current through a thermistor heats it up, shifting the reading. Keep the excitation current low (below 1 mA for most NTC thermistors).
+- A source resistance that is too high for the ADC gives low or unsteady readings. The small capacitor inside the ADC must charge through the source in the sampling time. The ATmega328P is made for sources of about 10k ohm or less. The STM32F103 accepts from under 1k ohm at its shortest sampling time to 50k ohm at long ones. The 10k divider of this lesson is acceptable with a long sampling time. For a higher resistance, use a longer sampling time, a capacitor at the pin, or a voltage follower.
+- With no low-pass filter before the ADC, noise above half the sampling rate becomes aliases that software cannot remove.
+- A long wire to the sensor picks up 50/60 Hz mains hum and radio interference. Keep wires short, use shielded cable beyond 30 cm, and filter at the ADC input.
+- Grounds connected at several points form loops that pick up noise. Use one ground point.
+- With too much gain, the amplifier output reaches its supply limit and stays there, and the measurement is lost. Check the output over the whole range of the sensor.
+- Current through a thermistor heats it, and it then reads too high. In a 10k NTC, 1 mA is 10 mW, which can warm a small thermistor by several degrees. The 10k divider on 3.3V puts at most 0.27 mW into the thermistor, which is a fraction of a degree.
 </Card>
 
 :::tip[Instrument it]
-Conditioning is what separates a number you can trust from a noisy guess, and it matters most exactly where monitoring is useful: a thermocouple on a motor metres from the controller, a strain gauge on a vibrating frame, a sensor across a noisy plant floor. Amplify and filter at the source, and use a 4-20 mA current loop rather than a raw voltage over a long run, so the reading survives the journey. A clean signal into an [MCU](/education/sensor-actuator-interfacing-stm32/) is one you can [act on with confidence](https://siliconwit.io); a noisy one trips false alarms and gets ignored.
+Conditioning matters most where monitoring is most useful: a thermocouple on a motor some metres from the controller, a strain gauge on a frame that vibrates, a sensor at the far side of a noisy factory. Amplify and filter close to the sensor. Over a long cable, send the reading as a 4-20 mA current loop (a current between 4 and 20 mA that represents the value) and not as a small voltage, because noise on the cable changes a voltage far more than a current. A clean signal into an [MCU](/education/sensor-actuator-interfacing-stm32/) gives [alerts that people can trust](https://siliconwit.io). A noisy one gives false alarms, and people stop reading them.
 :::
 
 ## How This Connects to Embedded Systems
@@ -466,13 +460,11 @@ Conditioning is what separates a number you can trust from a noisy guess, and it
 
 
 <Card title="This Is What Happens Before the ADC Pin" icon="rocket">
-Every analog sensor reading on every MCU in the world goes through some form of signal conditioning:
-
-- **STM32 ADC projects**: The ADC lessons in the STM32 course discuss source impedance, sampling time, and resolution. Now you understand the analog circuit that feeds the ADC and why those parameters matter.
-- **IoT sensor nodes**: Temperature, humidity, light, and air quality sensors all require signal conditioning. Some sensors (like the DHT22 or BME280) have built-in conditioning and output digital data. Others (thermistors, LDRs, strain gauges) require external conditioning.
-- **Industrial measurement**: Production systems use instrumentation amplifiers, precision voltage references, and Wheatstone bridges for accuracy. The principles are identical to what you built on your breadboard, just with tighter tolerances and more robust components.
-- **PCB design for analog signals**: On a PCB, analog signal traces must be short, routed away from digital signals, and surrounded by ground copper. The analog ground and digital ground are sometimes separated and connected at a single point near the ADC.
-- **Calibration**: Even with perfect signal conditioning, component tolerances introduce errors. Production systems include a calibration step where known reference values are measured and correction factors are stored in flash memory.
+- The ADC settings of an MCU (sampling time, resolution, reference) must suit the analog circuit that feeds it. You can now describe that circuit: its range, its source impedance and its noise.
+- Some sensors, such as the DHT22 and BME280, contain their own conditioning and give digital data. Thermistors, LDRs and strain gauges need the external conditioning of this lesson.
+- Industrial measurement uses the same bridges and instrumentation amplifiers as this lesson, with more exact parts and a precise voltage reference.
+- On a PCB, keep analog signal traces short, away from digital signals, and surrounded by ground copper.
+- Part tolerances cause errors even in a good circuit. A product is calibrated: it measures known reference values and stores the corrections in flash memory.
 </Card>
 
 ## Course Summary
@@ -480,7 +472,7 @@ Every analog sensor reading on every MCU in the world goes through some form of 
 <InArticleAd />
 
 
-You have now covered the complete foundation of analog electronics for embedded systems:
+The nine lessons of this course, and where each one meets an embedded system:
 
 | Lesson | Core Concept | Embedded Connection |
 |--------|-------------|-------------------|
@@ -494,7 +486,7 @@ You have now covered the complete foundation of analog electronics for embedded 
 | 8. Oscillators | RC and crystal timing | System clock, UART baud rate, watchdog |
 | 9. Sensors and Conditioning | Complete measurement chain | Everything before the ADC pin |
 
-These nine lessons give you the vocabulary and practical skills to understand, design, and debug the analog portions of any embedded system. When a circuit behaves unexpectedly, you now have the tools to measure, analyze, and fix the problem at the component level.
+When a circuit does not behave as you expect, begin as each lesson did: calculate what the voltage or current should be, measure it, and look for the part where the two differ.
 
 <AnalogElectronicsComments />
 

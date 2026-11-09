@@ -21,23 +21,25 @@ import { Card, CardGrid, Badge, Steps, LinkButton, FileTree } from '@astrojs/sta
   contributors={frontmatter.contributors}
 />
 
-
-
 import AnalogElectronicsComments from '../../../../components/analog-electronics/AnalogElectronicsComments.astro';
 
-Resistors respond instantly to voltage changes. Capacitors and inductors do not. They store energy and release it over time, introducing the concept of time-dependent behavior that is fundamental to filtering, timing, power supply smoothing, and signal processing. Every decoupling capacitor on your microcontroller PCB, every debounce circuit on a button input, and every switching power supply relies on these components. #AnalogElectronics #Capacitors #RCCircuits
+A microcontroller resets for no clear reason. A button pressed once counts as five presses. A sensor reading jumps although nothing changed. Each of these faults is often cured by one small capacitor in the right place. A resistor responds to a voltage change at once. Capacitors and inductors store energy, so they take time to respond. This lesson shows how to calculate that time and how to use it to smooth a supply, filter a signal and set a delay. #AnalogElectronics #Capacitors #RCCircuits
 
 ## Capacitors: Storing Charge
 
-A capacitor stores energy in an electric field between two conductive plates separated by an insulating material (the dielectric). Think of it as a small rechargeable bucket for electrical charge.
+A capacitor is two metal plates with a thin insulator (the dielectric) between them. Charge collects on the plates, and the capacitor stores energy.
 
 ### The Water Tank Analogy
 
-If voltage is water pressure and current is water flow, a capacitor is a flexible membrane stretched across a pipe. When pressure is applied, the membrane stretches and stores energy. When the pressure source is removed, the membrane pushes back, releasing the stored energy. The membrane cannot pass a steady flow (DC is blocked), but it transmits pressure changes (AC passes through).
+If voltage is water pressure and current is water flow, a capacitor is a rubber membrane stretched across a pipe. Pressure stretches the membrane, and the stretched membrane stores energy. Remove the pressure and the membrane pushes the water back. A steady flow cannot pass the membrane, so a capacitor blocks direct current (DC). A flow that keeps changing direction moves the membrane back and forth, so alternating current (AC) passes.
 
 ### Capacitance
 
-Capacitance is measured in farads (F). One farad is a very large capacitance. In practice, we work with:
+Capacitance says how much charge a capacitor holds for each volt across it:
+
+$$Q = C \times V$$
+
+Here $Q$ is the charge in coulombs, $C$ is the capacitance in farads (F), and $V$ is the voltage across the capacitor. One farad is very large. Real parts are far smaller:
 
 | Unit | Symbol | Value |
 |------|--------|-------|
@@ -45,46 +47,39 @@ Capacitance is measured in farads (F). One farad is a very large capacitance. In
 | Nanofarad | $nF$ | $10^{-9}\,F$ |
 | Picofarad | $pF$ | $10^{-12}\,F$ |
 
-The charge stored on a capacitor is:
-
-$$Q = C \times V$$
-
-Where $Q$ is charge in coulombs, $C$ is capacitance in farads, and $V$ is voltage across the capacitor.
-
 ### Energy Stored
 
-The energy stored in a charged capacitor is:
+The stored energy $E$, in joules (J), grows with the square of the voltage. Twice the voltage stores four times the energy:
 
 $$E = \frac{1}{2} C V^2$$
 
-This energy is released when the capacitor discharges. A 1000 $\mu F$ capacitor charged to 5V stores:
+A 1000 $\mu F$ capacitor charged to 5V stores:
 
-$$E = \frac{1}{2} \times 0.001 \times 25 = 0.0125\,J = 12.5\,mJ$$
+$$E = \frac{1}{2} \times 0.001 \times 5^2 = \frac{1}{2} \times 0.001 \times 25 = 0.0125\,J = 12.5\,mJ$$
 
-That might seem small, but it is enough to damage sensitive ICs if discharged through them suddenly.
+That is small, but it can damage a sensitive chip if it is released through the chip all at once.
 
 ## Capacitor Types
 
 <InArticleAd />
 
-
-Different dielectric materials give capacitors different properties. Here are the types you will encounter most often.
+The dielectric material decides how a capacitor behaves. You will meet three types most often. A polarized capacitor has a positive and a negative lead and must be connected the right way round.
 
 <CardGrid>
   <Card title="Ceramic Capacitors" icon="star">
-    Small, cheap, non-polarized. Available from 1 pF to about 10 $\mu F$. Excellent for high-frequency decoupling and filtering. The 100 nF ceramic capacitor is the most commonly used decoupling cap in digital circuits.
+    Small, cheap, not polarized. Made from 1 pF to about 10 $\mu F$. Good for fast changes, so the 100 nF ceramic is the usual capacitor beside the supply pins of a chip.
   </Card>
 
   <Card title="Electrolytic Capacitors" icon="setting">
-    Polarized (positive and negative leads). Available from 1 $\mu F$ to thousands of $\mu F$. Used for bulk energy storage and power supply filtering. The longer lead is positive. Connecting them backwards can cause failure or even a small explosion.
+    Polarized. Made from 1 $\mu F$ to thousands of $\mu F$. Used to store energy and to smooth a power supply. The longer lead is positive. Connected backwards, they can fail or burst.
   </Card>
 
   <Card title="Film Capacitors" icon="document">
-    Non-polarized, stable, low loss. Good for audio circuits and precision timing. More expensive and physically larger than ceramics of the same value.
+    Not polarized, and stable in value. Good for audio and precise timing. Larger and more expensive than a ceramic of the same value.
   </Card>
 </CardGrid>
 
-**Rule of thumb for MCU circuits**: Place a 100 nF ceramic capacitor as close as possible to every VCC/GND pin pair on your microcontroller. Add a 10 $\mu F$ electrolytic near the power input. This handles both high-frequency and low-frequency power supply noise.
+A chip takes current in short bursts. Each burst pulls the supply voltage down for a moment, and that dip can disturb the chip and its neighbours. A capacitor beside the supply pins gives the burst from its own store. This is a decoupling capacitor. The rule for a microcontroller (MCU): place a 100 nF ceramic as close as possible to every pair of supply pins (VCC and GND), and a 10 $\mu F$ electrolytic near the power input for the slower, larger changes.
 
 ```text
   Power     10uF       MCU
@@ -103,8 +98,7 @@ Different dielectric materials give capacitors different properties. Here are th
 
 <InArticleAd />
 
-
-When you connect a resistor in series with a capacitor and apply a voltage, the capacitor charges gradually. This is the RC circuit, and its behavior is governed by the time constant.
+Connect a capacitor to a supply through a resistor and it does not charge at once. The resistor limits the current, so the charge arrives over time. This is the RC circuit. How long it takes is set by one number, the time constant.
 
 ```text
      SW
@@ -120,23 +114,38 @@ VCC --/ --+--[R]--+-- Vc
 
 ### Time Constant
 
-The time constant $\tau$ (tau) of an RC circuit is:
+A larger resistor lets less current through, and a larger capacitor needs more charge. Both make charging slower. The time constant $\tau$ (tau), in seconds, is their product, with $R$ in ohms and $C$ in farads:
 
 $$\tau = R \times C$$
 
-The time constant has units of seconds. It represents the time it takes for the capacitor to charge to about 63.2% of the applied voltage, or discharge to about 36.8% of its initial voltage.
+After one time constant the capacitor has reached about 63.2% of the applied voltage. A charged capacitor that discharges through the resistor falls to about 36.8% of its starting voltage in the same time.
 
 ### Charging Equation
 
-When a voltage $V_0$ is applied through a resistor $R$ to an initially uncharged capacitor $C$:
+The charging is fast at first and then slower and slower. An empty capacitor has no voltage, so the whole supply voltage is across the resistor and the current is at its largest. As the capacitor voltage rises, less voltage is left across the resistor, and the current falls.
+
+```text
+ Vc
+ V0 |- - - - - - - - - - - - - -
+    |                   *    *
+95% |              *
+86% |         *
+    |
+63% |    *
+    |
+39% |  *
+    |
+  0 *----+----+----+----+----+--> t
+    0   1τ   2τ   3τ   4τ   5τ
+```
+
+For a supply voltage $V_0$ and a capacitor that starts empty, the capacitor voltage $V_C$ at time $t$ is given below. The constant $e$ is about 2.718.
 
 $$V_C(t) = V_0 \left(1 - e^{-t/\tau}\right)$$
 
 The current during charging is:
 
 $$I(t) = \frac{V_0}{R} \cdot e^{-t/\tau}$$
-
-At $t = 0$, the capacitor acts like a short circuit (maximum current, zero voltage). As time passes, the voltage across the capacitor rises while the current drops.
 
 | Time | Voltage | Percentage of $V_0$ |
 |------|---------|---------------------|
@@ -145,51 +154,50 @@ At $t = 0$, the capacitor acts like a short circuit (maximum current, zero volta
 | $3\tau$ | $0.950 \times V_0$ | 95.0% |
 | $5\tau$ | $0.993 \times V_0$ | 99.3% |
 
-After $5\tau$, the capacitor is considered fully charged (99.3%). This "5 time constants" rule is widely used in engineering.
+After $5\tau$ the capacitor is at 99.3%, and engineers treat it as fully charged.
 
 ### Discharging Equation
 
-When a charged capacitor discharges through a resistor:
+A charged capacitor that discharges through a resistor follows the same curve turned upside down. It falls fast at first, then more slowly:
 
 $$V_C(t) = V_0 \cdot e^{-t/\tau}$$
 
-The voltage decays exponentially. After $5\tau$, the capacitor is essentially fully discharged.
+After $5\tau$ less than 1% is left.
 
 ### Worked Example: Timing Calculation
 
-Calculate the time constant and charging time for $R = 10k\Omega$ and $C = 100\mu F$:
+Find the time constant and the charging time for $R = 10k\Omega$ and $C = 100\mu F$ ($0.0001\,F$):
 
 $$\tau = R \times C = 10{,}000 \times 0.0001 = 1\,\text{second}$$
 
-Time to fully charge (to 99.3%): $5\tau = 5$ seconds.
+Time to charge fully (to 99.3%): $5\tau = 5$ seconds.
 
-If you change $R$ to $1k\Omega$: $\tau = 0.1$ seconds, full charge in 0.5 seconds.
+Change $R$ to $1k\Omega$: $\tau = 1{,}000 \times 0.0001 = 0.1$ seconds, and full charge takes 0.5 seconds.
 
-If you change $C$ to $10\mu F$ (with $R = 10k\Omega$): $\tau = 0.1$ seconds, full charge in 0.5 seconds.
+Change $C$ to $10\mu F$ (with $R = 10k\Omega$): $\tau = 10{,}000 \times 0.00001 = 0.1$ seconds, and full charge takes 0.5 seconds.
 
-Either decreasing the resistance or decreasing the capacitance makes the circuit respond faster.
+A smaller resistance or a smaller capacitance makes the circuit respond faster.
 
 ## Inductors: Storing Energy in a Magnetic Field
 
 <InArticleAd />
 
-
-An inductor stores energy in a magnetic field created by current flowing through a coil of wire. While capacitors resist changes in voltage, inductors resist changes in current.
+An inductor is a coil of wire. Current in the coil makes a magnetic field, and the field stores energy. A capacitor resists a change in its voltage. An inductor resists a change in its current, as a heavy flywheel resists a change in its speed.
 
 ### Inductance
 
-Inductance is measured in henrys (H). Common values:
+Inductance $L$ is measured in henrys (H). Common values:
 
 | Unit | Symbol | Value |
 |------|--------|-------|
 | Millihenry | $mH$ | $10^{-3}\,H$ |
 | Microhenry | $\mu H$ | $10^{-6}\,H$ |
 
-The voltage across an inductor is:
+The voltage across an inductor depends on how fast its current changes. Here $dI/dt$ is the change of current in amperes per second:
 
 $$V_L = L \frac{dI}{dt}$$
 
-This means an inductor generates a voltage that opposes any change in current. If you try to suddenly stop current through an inductor, it produces a large voltage spike. This is why flyback diodes are essential when switching inductive loads (motors, relays, solenoids).
+A slow change gives a small voltage. A switch that opens tries to stop the current in an instant, so $dI/dt$ is very large and the inductor makes a large voltage spike. For this reason every switched coil (a motor, a relay, a solenoid) needs a flyback diode, a part that gives the coil current a safe path.
 
 ### Energy Stored in an Inductor
 
@@ -197,39 +205,33 @@ $$E = \frac{1}{2} L I^2$$
 
 ### RL Circuit Time Constant
 
-For a resistor-inductor (RL) circuit:
+A resistor and an inductor in series (an RL circuit) also have a time constant:
 
 $$\tau = \frac{L}{R}$$
 
-The current in an RL circuit rises exponentially when voltage is applied, and decays exponentially when removed, following the same $1 - e^{-t/\tau}$ and $e^{-t/\tau}$ patterns as the RC circuit.
+Here it is the current that rises and falls along the same curves as the capacitor voltage in the RC circuit.
 
 ## Capacitors in Series and Parallel
 
 <InArticleAd />
 
-
 ### Capacitors in Parallel
 
-Capacitors in parallel add directly (the opposite of resistors):
+Capacitors in parallel add (the opposite of resistors), because their plate areas add:
 
 $$C_{total} = C_1 + C_2 + C_3 + \cdots$$
 
-This makes intuitive sense: connecting capacitors in parallel combines their plate areas, increasing total capacitance.
-
 ### Capacitors in Series
 
-Capacitors in series combine using the reciprocal formula (like resistors in parallel):
+Capacitors in series follow the rule for resistors in parallel, so the total is smaller than the smallest one:
 
 $$\frac{1}{C_{total}} = \frac{1}{C_1} + \frac{1}{C_2} + \frac{1}{C_3} + \cdots$$
-
-Series capacitors are less common in practice, but they appear in voltage multiplier circuits and impedance matching.
 
 ## RC Filter: Low-Pass Behavior
 
 <InArticleAd />
 
-
-An RC circuit naturally acts as a filter. When a resistor is connected in series and a capacitor to ground, the circuit passes low-frequency signals and attenuates high-frequency signals. This is a low-pass filter.
+A slow signal gives the capacitor time to follow it. A fast signal changes direction before the capacitor has charged, so little of it appears at the output. With the resistor in series and the capacitor to ground, the RC circuit passes low frequencies and reduces (attenuates) high frequencies. This is a low-pass filter.
 
 ```text
             [R] 10K
@@ -244,36 +246,36 @@ Vin o---+--/\/\/--+---o Vout
   Low freqs pass, high freqs blocked
 ```
 
-The cutoff frequency is:
+The cutoff frequency $f_c$, in hertz (Hz, cycles per second), is where the filter begins to act:
 
 $$f_c = \frac{1}{2\pi R C}$$
 
-Below this frequency, signals pass through mostly unchanged. Above it, signals are progressively attenuated. We will explore filters in detail in Lesson 7, but the key concept to understand now is that the RC time constant determines the filter's behavior.
+Below $f_c$ a signal passes almost unchanged. Above it, the higher the frequency, the less passes. The product $RC$ is the time constant again: a long time constant gives a low cutoff frequency.
 
 ### Square Wave Example
 
-If you feed a square wave into an RC low-pass filter:
-- If the square wave frequency is much lower than $f_c$, the output looks like the input (a clean square wave)
-- If the frequency is near $f_c$, the sharp edges get rounded
-- If the frequency is much higher than $f_c$, the output is nearly flat (the signal is almost completely attenuated)
+Feed a square wave into an RC low-pass filter:
 
-This is exactly what happens with decoupling capacitors on a PCB. The capacitor (combined with the trace resistance) forms a low-pass filter that smooths out high-frequency power supply noise while passing the DC supply voltage unchanged.
+- If its frequency is much lower than $f_c$, the output looks like the input.
+- If its frequency is near $f_c$, the sharp edges become rounded.
+- If its frequency is much higher than $f_c$, the output is nearly flat.
+
+A decoupling capacitor on a circuit board (PCB) works the same way. With the small resistance of the copper track it forms a low-pass filter. Fast supply noise is smoothed, and the steady supply voltage passes.
 
 ## Practical Build: RC Circuit with LED Indicator
 
 <InArticleAd />
 
-
 ### Components Needed
 
 | Component | Quantity | Notes |
 |-----------|----------|-------|
-| Breadboard | 1 | From Lesson 1 |
+| Breadboard | 1 | The one you used for the LED and divider circuits |
 | 5V power source | 1 | USB or battery |
 | Resistors: 1k, 10k, 100k ohm | 1 each | 1/4 watt |
 | Capacitors: 10 $\mu F$, 100 $\mu F$, 470 $\mu F$ electrolytic | 1 each | 16V or higher rated |
 | Capacitor: 100 nF ceramic | 2 | For decoupling demo |
-| LED (red) | 1 | For visual charge indicator |
+| LED (red) | 1 | For visual discharge indicator |
 | 220 ohm resistor | 1 | For LED current limit |
 | Push button | 1 | Momentary, normally open |
 | Digital multimeter | 1 | DC voltage mode |
@@ -281,29 +283,29 @@ This is exactly what happens with decoupling capacitors on a PCB. The capacitor 
 
 ### Circuit: Visible Charging and Discharging
 
-This circuit lets you see a capacitor charge and discharge slowly enough to observe with the naked eye.
+This circuit charges slowly enough for you to follow it on a multimeter.
 
 <Steps>
 1. **Build the charging circuit**
-   Connect a 100k ohm resistor from the 5V rail to a breadboard row. Connect a 470 $\mu F$ electrolytic capacitor from that row to ground. Make sure the capacitor's positive lead (longer leg) connects to the resistor side. Connect an LED with a 220 ohm resistor from the capacitor's positive side to ground (in parallel with the 470 $\mu F$ cap).
+   Connect a 100k ohm resistor from the 5V rail to a breadboard row. Connect a 470 $\mu F$ electrolytic capacitor from that row to ground, with its positive lead (longer leg) on the resistor side. Keep the LED and its 220 ohm resistor ready, but do not connect them yet. An LED across the capacitor would hold it near the LED forward voltage (about 1.8V), and the capacitor could never charge to 5V.
 
 2. **Calculate the time constant**
-   $\tau = 100{,}000 \times 0.00047 = 47$ seconds. Full charge time: about 235 seconds (roughly 4 minutes). This is intentionally slow so you can watch it happen.
+   $\tau = 100{,}000 \times 0.00047 = 47$ seconds. Full charge takes $5 \times 47 = 235$ seconds, about 4 minutes.
 
 3. **Apply power and observe**
-   Connect 5V. The LED will be dim at first and gradually brighten over several minutes as the capacitor charges and the voltage across it rises.
+   Connect 5V with the multimeter across the capacitor. The voltage rises quickly at first and then more and more slowly.
 
 4. **Measure voltage over time**
-   Use your multimeter to measure the voltage across the capacitor at 30-second intervals. Record the values. After one time constant (47 seconds), you should read approximately $5 \times 0.632 = 3.16V$.
+   Read the voltage across the capacitor every 30 seconds and write it down. After one time constant (47 seconds) you should read about $5 \times 0.632 = 3.16V$.
 
 5. **Disconnect power and observe discharge**
-   Remove the 5V connection. The LED will stay lit and gradually dim as the capacitor discharges through the LED and its resistor. The discharge time constant depends on the parallel resistance of the LED circuit.
+   Remove the 5V connection. The capacitor holds its voltage. Now connect the LED with its 220 ohm resistor from the capacitor's positive side to ground. The LED gives a short, bright flash. The flash is short because the discharge time constant is only $220 \times 0.00047 \approx 0.1$ seconds, and the LED stops conducting when the capacitor falls to about 1.8V.
 
 6. **Try a faster circuit**
-   Replace the 100k resistor with 10k. Now $\tau = 4.7$ seconds, and you can see the full charge in about 24 seconds. The LED brightens much faster.
+   Replace the 100k resistor with 10k. Now $\tau = 4.7$ seconds, and full charge takes about 24 seconds.
 
 7. **Compare capacitor values**
-   Swap the 470 $\mu F$ capacitor for 100 $\mu F$ (with the 10k resistor). Now $\tau = 1$ second. The LED reaches full brightness almost immediately.
+   Change the 470 $\mu F$ capacitor for 100 $\mu F$ (with the 10k resistor). Now $\tau = 1$ second, and full charge takes about 5 seconds.
 </Steps>
 
 ### Recording Your Measurements
@@ -312,63 +314,58 @@ This circuit lets you see a capacitor charge and discharge slowly enough to obse
 |----------|----------------------------------|-----------------|
 | 0 | 0V | ________ |
 | 10 | 0.96V | ________ |
-| 20 | 1.72V | ________ |
+| 20 | 1.73V | ________ |
 | 47 ($1\tau$) | 3.16V | ________ |
-| 94 ($2\tau$) | 4.33V | ________ |
+| 94 ($2\tau$) | 4.32V | ________ |
 | 141 ($3\tau$) | 4.75V | ________ |
 | 235 ($5\tau$) | 4.97V | ________ |
 
-Your measured values will not match the predictions exactly. Component tolerances (typically 10 to 20% for electrolytic capacitors), multimeter loading, and LED current draw all introduce small differences. If your measurements are within 20% of the predicted values, your circuit is working correctly.
+Your measurements will not match the predictions exactly. An electrolytic capacitor can differ from its marked value by 10 to 20%, it leaks a little, and the multimeter itself takes a small current. If your values are within 20% of the predictions, the circuit is working.
 
 ## Decoupling Capacitor Demonstration
 
 <InArticleAd />
 
-
-If you have access to a microcontroller board and an oscilloscope (or a logic analyzer with analog input), try this:
+If you have a microcontroller board and an oscilloscope (an instrument that draws voltage against time), try this:
 
 <Steps>
-1. **Remove the decoupling capacitor** from the VCC pin of a microcontroller on a breadboard setup.
+1. **Remove the decoupling capacitor** from the VCC pin of a microcontroller on a breadboard.
 
-2. **Observe the power rail** on the oscilloscope. You will see voltage spikes and dips every time the MCU switches its GPIO pins or runs code that draws variable current.
+2. **Observe the power rail** on the oscilloscope. You will see spikes and dips each time the MCU switches its pins or its current changes.
 
 3. **Add a 100 nF ceramic capacitor** right at the VCC and GND pins.
 
-4. **Observe again.** The noise is dramatically reduced. The capacitor acts as a tiny local energy reserve, supplying current during brief demand spikes and absorbing excess during quiet periods.
+4. **Observe again.** The noise is much smaller. The capacitor supplies the short bursts of current from its own store.
 </Steps>
 
-This is why every MCU datasheet specifies decoupling capacitors. Without them, the power supply noise can cause erratic behavior, random resets, or corrupted ADC readings.
+Without decoupling capacitors, supply noise can cause random resets and wrong ADC readings. For this reason every MCU datasheet specifies them.
 
 ## Common Mistakes
 
 <InArticleAd />
 
-
 <Card title="Watch Out For These" icon="warning">
-- **Reversed electrolytic capacitor**: Electrolytic capacitors are polarized. Connecting them backwards can cause them to overheat, leak, or fail violently. Always check the polarity markings.
-- **Forgetting to discharge capacitors**: Large capacitors retain their charge after power is removed. Before working on a circuit, short the capacitor through a resistor to discharge it safely. Never short a large capacitor directly; the surge current can damage components or weld contacts.
-- **Ignoring voltage ratings**: A capacitor rated for 10V used in a 12V circuit will eventually fail. Always choose a capacitor with a voltage rating at least 1.5 to 2 times the maximum expected voltage.
-- **Using the wrong type**: Ceramic capacitors change capacitance with applied voltage and temperature (especially high-value X5R/Y5V types). For timing circuits, use film or C0G/NP0 ceramics for stability.
+- A reversed electrolytic capacitor can overheat, leak or burst. Check the polarity marking before you connect power.
+- A large capacitor keeps its charge after the power is removed. Before you work on the circuit, discharge it through a resistor. Do not short it with a wire: the surge of current can damage parts.
+- A capacitor rated for 10V will fail in a 12V circuit. Choose a voltage rating at least 1.5 to 2 times the highest voltage you expect.
+- Many ceramic capacitors (the X5R and Y5V types) change value with voltage and temperature. For timing circuits use film capacitors or C0G/NP0 ceramics.
 </Card>
 
 ## How This Connects to Embedded Systems
 
 <InArticleAd />
 
-
 <Card title="Capacitors Are Everywhere in MCU Circuits" icon="rocket">
-- **Decoupling capacitors**: Every IC needs them. A 100 nF ceramic at each VCC pin and a 10 $\mu F$ bulk capacitor near the power input. Without them, your MCU behaves unpredictably.
-- **RC debouncing**: A simple RC circuit on a button input removes switch bounce that causes spurious interrupts. The time constant is chosen to be longer than the bounce duration (typically 1 to 10 ms).
-- **ADC input filtering**: An RC filter before an ADC pin removes high-frequency noise from sensor readings. The cutoff frequency must be below half the sampling rate (Nyquist frequency).
-- **Reset circuits**: Many MCUs use an RC circuit on the reset pin to hold the chip in reset for a brief period at power-up, ensuring stable supply voltage before code execution begins.
-- **Timing circuits**: The 555 timer (Lesson 8) uses RC time constants to set oscillation frequency. Many simple timing applications still use RC circuits.
-- **PCB layout**: On a PCB, the decoupling capacitor must be placed as physically close to the IC pin as possible, with short, wide traces. The trace itself has inductance, and a long trace defeats the purpose of the capacitor.
+- Decoupling. Every chip needs a 100 nF ceramic at each VCC pin, and the board needs a 10 $\mu F$ capacitor near the power input. Place each one close to its pin with short, wide tracks. A long track has inductance, which slows the current the capacitor must deliver.
+- Debouncing. The contacts of a button bounce for 1 to 10 ms and the MCU counts each bounce as a press. An RC circuit with a longer time constant removes the bounces.
+- ADC input filtering. An RC filter before an ADC pin removes fast noise from a sensor reading. Its cutoff frequency must be below half the sampling rate.
+- Reset. An RC circuit on the reset pin holds the chip in reset for a short time at power-up, until the supply is steady.
+- Timing. The 555 timer chip uses an RC time constant to set its frequency.
 </Card>
 
 ## Summary
 
 <InArticleAd />
-
 
 | Concept | Key Equation | Remember |
 |---------|-------------|----------|
@@ -381,11 +378,9 @@ This is why every MCU datasheet specifies decoupling capacitors. Without them, t
 | RL time constant | $\tau = L/R$ | Same exponential behavior as RC |
 | RC cutoff frequency | $f_c = \frac{1}{2\pi RC}$ | Transition between pass and stop |
 
-Next up: diodes. These one-way valves for current enable rectification, voltage clamping, and protection circuits that keep your microcontroller safe from voltage spikes and reverse polarity.
+Diodes come next. A diode lets current pass in one direction only, which is what tames the voltage spike of a switched coil.
 
 <AnalogElectronicsComments />
-
-
 
 <InArticleAd />
 <TawkWidget />

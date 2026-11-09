@@ -25,34 +25,43 @@ import { Card, CardGrid, Badge, Steps, LinkButton, FileTree } from '@astrojs/sta
 
 import AnalogElectronicsComments from '../../../../components/analog-electronics/AnalogElectronicsComments.astro';
 
-A microcontroller that runs on a noisy or unstable power supply will produce erratic ADC readings, random resets, corrupted flash writes, and unexplainable bugs. Power supply design is not glamorous, but it is the foundation that everything else depends on. This lesson covers the two main approaches to voltage regulation, teaches you to calculate thermal limits, and walks you through building a clean 3.3V supply from a 9V battery. #AnalogElectronics #PowerSupply #VoltageRegulation
+A microcontroller on a noisy or unsteady supply gives ADC readings that jump, resets at random, and corrupts the data it writes to flash memory. These faults look like software faults, and people lose days searching for them in the program. This lesson shows you the two ways to make a steady voltage, how to calculate whether a regulator will overheat, and how to build a clean 3.3V supply from a 9V battery. #AnalogElectronics #PowerSupply #VoltageRegulation
 
 ## Why Voltage Regulation Matters
 
-Batteries discharge over time (a "9V" battery actually ranges from 9.6V fresh to about 6V near end of life). USB ports deliver 5V plus or minus 10%. Solar panels vary with sunlight. Wall adapters have ripple from the AC-to-DC conversion. None of these sources provide the stable, precise voltage that a microcontroller needs.
+No common power source gives a steady voltage:
 
-A voltage regulator takes a higher (and possibly noisy) input voltage and produces a stable, lower output voltage. The two main types are linear regulators and switching regulators.
+- A "9V" battery gives 9.6V when new and about 6V near the end of its life.
+- A USB port gives 5V plus or minus 10%.
+- A solar panel changes with the sunlight.
+- A wall adapter has ripple, a small wave left over from the mains.
+
+A voltage regulator takes a higher input voltage, which may be unsteady, and gives a steady, lower output voltage. The two main types are linear regulators and switching regulators.
 
 ## Linear Regulators
 
 <InArticleAd />
 
 
-A linear regulator works by acting as a variable resistor between the input and output. It continuously adjusts its internal resistance to maintain a constant output voltage, regardless of changes in input voltage or output current.
+A linear regulator behaves as a variable resistor between the input and the output. It adjusts its resistance all the time, so that the output voltage stays constant when the input voltage or the load current changes.
 
 ### How They Work
 
-Think of a linear regulator as an automatic faucet. You set the desired water pressure (output voltage), and the faucet adjusts its opening (internal resistance) to maintain that pressure regardless of how much the supply pressure changes.
+Think of a tap that adjusts itself. You set the pressure you want after the tap (the output voltage), and the tap opens or closes to hold that pressure when the supply pressure changes.
 
-The excess voltage is dissipated as heat:
+All of the load current passes through the regulator, so the current from the source equals the current to the load. The voltage that the load does not use stays across the regulator and becomes heat:
 
 $$P_{dissipated} = (V_{in} - V_{out}) \times I_{out}$$
 
-This is the fundamental limitation of linear regulators: they waste power proportional to the voltage difference.
+Here $P_{dissipated}$ is the heat in watts, $V_{in}$ and $V_{out}$ are the input and output voltages, and $I_{out}$ is the load current in amperes. This is the limit of every linear regulator: the larger the voltage difference, the more power it wastes.
 
 ### The 7805: Classic Linear Regulator
 
-The 7805 is a fixed 5V linear regulator that has been in production since the 1970s. It requires at least 7V input (2V dropout) and can deliver up to 1A with adequate heatsinking.
+The 7805 is a fixed 5V linear regulator, in production since the 1970s. Three terms in its table need a meaning:
+
+- The dropout voltage is the smallest difference between input and output at which the regulator still works. The 7805 needs 2V, so its input must be at least 7V.
+- The quiescent current is the current the regulator uses for itself.
+- A heatsink is a piece of metal fixed to the regulator to carry its heat to the air.
 
 | Parameter | 7805 Value |
 |-----------|-----------|
@@ -68,20 +77,20 @@ Running a 7805 from a 12V input at 500 mA:
 
 $$P = (12V - 5V) \times 0.5A = 3.5W$$
 
-That is significant heat. A TO-220 package without a heatsink can only dissipate about 1 to 2W before exceeding its maximum junction temperature. You would need a heatsink or a fan for this application.
+That is a lot of heat. The usual package of the 7805, called TO-220, can lose only about 1 to 2W to the air without a heatsink before the chip inside is too hot. This load needs a heatsink or a fan.
 
 **Efficiency**:
 
 $$\eta = \frac{V_{out}}{V_{in}} = \frac{5}{12} = 41.7\%$$
 
-Nearly 60% of the input power is wasted as heat. This is acceptable for low-current applications but impractical for battery-powered systems.
+Nearly 60% of the input power becomes heat. That is acceptable at a low current, but it empties a battery quickly.
 
 ## LDO Regulators (Low Dropout)
 
 <InArticleAd />
 
 
-An LDO (Low Dropout) regulator is a linear regulator with a very small minimum voltage difference between input and output. Where the 7805 needs 2V of headroom, an LDO might need only 0.2 to 0.5V.
+An LDO (Low Dropout) regulator is a linear regulator that works with a small difference between input and output. The 7805 needs 2V. An LDO may need only 0.2 to 0.5V.
 
 ```text
                 LM1117-3.3
@@ -108,46 +117,36 @@ The LM1117-3.3 is a popular LDO that produces a fixed 3.3V output:
 | Parameter | LM1117-3.3 Value |
 |-----------|-----------------|
 | Output voltage | 3.3V fixed |
-| Dropout voltage | ~1.2V at 800 mA, ~0.6V at 100 mA |
+| Dropout voltage | ~1.2V at 800 mA, ~1.1V at 100 mA |
 | Maximum input | 15V |
 | Maximum output current | 800 mA |
 | Quiescent current | ~5 mA |
 
-The dropout voltage decreases at lower currents, which is typical of LDOs.
+The dropout voltage falls only slightly at lower currents, so allow at least 1.2V between input and output with this part. Newer LDOs need much less.
 
 ### When to Use an LDO
 
-LDOs are ideal when:
-- The input-to-output voltage difference is small (e.g., 5V to 3.3V = 1.7V, well within LM1117 capability)
-- Output current is moderate (under 500 mA)
-- You need low output noise (linear regulators produce much less output noise than switching regulators)
-- Board space is limited (no inductor needed)
-- Cost must be minimal
-
-LDOs are a poor choice when:
-- The input-to-output difference is large (e.g., 12V to 3.3V at high current wastes too much power)
-- Efficiency matters (battery life)
-- Output current exceeds 1A
+An LDO suits a small voltage difference (5V to 3.3V) at a moderate current (under 500 mA), and it gives a very quiet output from few parts. It is a poor choice when the voltage difference is large or when battery life matters, because the difference becomes heat.
 
 ### LDO Thermal Calculation
 
-Before using an LDO, always calculate the power dissipation and check the thermal limits.
+A regulator can be far below its current limit and still overheat. Before you use an LDO, calculate its heat and its temperature.
 
 <Steps>
 1. **Calculate power dissipation**
    $$P = (V_{in} - V_{out}) \times I_{out}$$
 
 2. **Check the thermal resistance**
-   Look up $\theta_{JA}$ (junction-to-ambient thermal resistance) in the datasheet. For a TO-220 package without heatsink, this is about 50 C/W. For an SOT-223 surface mount, it is about 100 to 150 C/W.
+   The thermal resistance $\theta_{JA}$ says how many degrees the chip inside the package (the junction) rises above the surrounding air (the ambient) for each watt of heat. Find it in the datasheet. For a TO-220 package without heatsink it is about 50 C/W. For the small surface-mount SOT-223 package it is about 100 to 150 C/W.
 
 3. **Calculate junction temperature**
    $$T_J = T_A + (P \times \theta_{JA})$$
-   Where $T_A$ is the ambient temperature. $T_J$ must stay below the maximum (usually 125 C).
+   $T_A$ is the ambient temperature. The junction temperature $T_J$ must stay below the maximum (usually 125 C).
 
 4. **Example**: LM1117-3.3 in SOT-223 package, $V_{in} = 5V$, $I_{out} = 300\,mA$, $T_A = 25°C$, $\theta_{JA} = 135°C/W$:
    $$P = (5 - 3.3) \times 0.3 = 0.51W$$
    $$T_J = 25 + (0.51 \times 135) = 93.9°C$$
-   This is below 125 C, so it works. But increasing current to 500 mA would push $T_J$ to $25 + 0.85 \times 135 = 139.8°C$, which exceeds the limit. You would need a larger package, a heatsink, or a switching regulator.
+   This is below 125 C, so it works. At 500 mA, $T_J$ would be $25 + 0.85 \times 135 = 139.8°C$, which is above the limit, although 500 mA is below the 800 mA rating. That load needs a larger package, a heatsink, or a switching regulator.
 </Steps>
 
 ## Switching Regulators
@@ -155,25 +154,26 @@ Before using an LDO, always calculate the power dissipation and check the therma
 <InArticleAd />
 
 
-Switching regulators achieve much higher efficiency (typically 85 to 95%) by rapidly switching the input on and off and using an inductor and capacitor to smooth the output. They can step voltage down (buck), step it up (boost), or do both (buck-boost).
+A switch that is fully on or fully off wastes almost no power. A switching regulator uses this. It switches the input on and off very fast, and an inductor (a coil) and a capacitor smooth the pulses into a steady voltage. Its efficiency is typically 85 to 95%. It can step a voltage down (buck), step it up (boost), or do both (buck-boost).
 
 ### How They Work (Simplified)
 
-A buck (step-down) switching regulator chops the input voltage into high-frequency pulses using a transistor switch, then smooths these pulses with an LC (inductor-capacitor) filter.
+A buck (step-down) regulator uses a transistor as the switch. The inductor and capacitor form a low-pass filter that keeps the average of the pulses:
 
-```
-V_in ──── Switch (MOSFET) ──── Inductor ──┬── V_out
-              │                            │
-              └── Diode ── GND      Capacitor
-                                           │
-                                          GND
+```text
+          switch       inductor
+ Vin o----/ ----+-----[coil]----+----o Vout
+                |               |
+             [diode]           [C]
+                |               |
+ GND o----------+---------------+----o GND
 ```
 
-The switch opens and closes at a high frequency (typically 100 kHz to several MHz). The duty cycle (percentage of time the switch is on) determines the output voltage:
+The switch opens and closes 100,000 times a second or more. The duty cycle $D$ is the part of the time for which the switch is on, from 0 to 1, and it sets the output voltage:
 
 $$V_{out} = V_{in} \times D$$
 
-Where $D$ is the duty cycle (0 to 1).
+For 5V from 12V, the switch is on for $5 / 12 = 0.42$ of the time. A control circuit in the regulator adjusts $D$ to hold the output steady.
 
 ### Linear vs Switching Comparison
 
@@ -184,7 +184,7 @@ Where $D$ is the duty cycle (0 to 1).
 | Component count | 2 capacitors, 1 IC | IC, inductor, diode, 2+ capacitors |
 | Cost | Very low | Moderate |
 | Board area | Small | Larger (inductor) |
-| EMI | None | Can radiate (switching noise) |
+| Radio interference (EMI) | None | The fast switching can radiate |
 | Best for | Low current, small voltage drop | High current, large voltage drop, battery |
 
 ### When to Choose Which
@@ -206,7 +206,7 @@ Where $D$ is the duty cycle (0 to 1).
 </TabItem>
 </Tabs>
 
-Many designs use both: a switching regulator steps 12V down to 5V efficiently, then an LDO produces a clean 3.3V from the 5V rail for the microcontroller and analog circuits. This combines the efficiency of switching with the low noise of linear regulation.
+Many designs use both. A switching regulator steps 12V down to 5V with little loss, and an LDO then makes a quiet 3.3V from the 5V for the microcontroller and the analog circuits.
 
 ```text
               Buck              LDO
@@ -227,50 +227,48 @@ Many designs use both: a switching regulator steps 12V down to 5V efficiently, t
 <InArticleAd />
 
 
-Decoupling capacitors are perhaps the most important aspect of power supply design for digital circuits. They provide a local energy reservoir near each IC, supplying instantaneous current during switching transients.
+A good regulator is not enough. A digital chip takes its current in short, sudden pulses, and the regulator is too far away to supply them in time. A decoupling capacitor is a small store of charge placed beside the chip to supply those pulses.
 
 ### Why Decoupling Is Necessary
 
-When a digital IC switches its output, it draws a sudden burst of current from the power supply. The trace (wire) between the power supply and the IC has inductance. This inductance resists sudden changes in current, causing a momentary voltage dip at the IC's power pin:
+Every wire and every PCB trace (a copper track on a circuit board) has inductance, and inductance opposes a fast change of current. When a chip suddenly takes more current, the voltage at its power pin falls for a moment:
 
 $$V_{dip} = L_{trace} \times \frac{dI}{dt}$$
 
-A decoupling capacitor placed right at the IC's power pin provides that burst current locally, bypassing the inductance of the power trace.
+$L_{trace}$ is the inductance of the trace and $dI/dt$ is how fast the current changes. A short trace of 10 nH and a current step of 50 mA in 5 ns give $0.00000001 \times 0.05 / 0.000000005 = 0.1V$. A capacitor at the pin supplies the pulse from beside the chip, so the pulse does not pass through the long trace.
 
 ### Decoupling Strategy
 
 ```text
-                     MCU IC
-  Vreg    100uF     ┌-----------┐
-  out  +---||---+   |           |
-       |        |   |  VCC1  VCC2
-  +----+----+   +---|---+    |
-  |         |       | 100nF 100nF
-  | 10uF   |       |   |    |
-  +--||--+  +-------|---+-GND+
-  |      |          |       |
-  +------+----------+-------+
-  |
- GND     Bulk       Per-pin
-         cap        decoupling
+  Regulator                       MCU
+  3.3V o---+----------+---------o VCC pin
+           |          |
+        [100uF]    [100nF]
+           |          |
+  GND  o---+----------+---------o GND pin
+
+  100uF: near the power input
+  100nF: touching the VCC pin,
+         one for each VCC pin
 ```
 
-For most MCU and digital circuits, use this three-tier approach:
+For most MCU and digital circuits, use three sizes of capacitor:
 
 | Capacitor | Type | Placement | Purpose |
 |-----------|------|-----------|---------|
-| 100 nF (0.1 $\mu F$) | Ceramic (MLCC) | At each VCC/GND pin pair | High-frequency decoupling |
-| 1 to 10 $\mu F$ | Ceramic or tantalum | Near IC, one per IC | Mid-frequency decoupling |
-| 10 to 100 $\mu F$ | Electrolytic or ceramic | Near power input | Bulk energy storage |
+| 100 nF (0.1 $\mu F$) | Ceramic | At each pair of VCC and GND pins | The fastest pulses |
+| 1 to 10 $\mu F$ | Ceramic or tantalum | Near the chip, one for each chip | Slower pulses |
+| 10 to 100 $\mu F$ | Electrolytic or ceramic | Near the power input | A large store for the whole board |
 
-**Placement matters more than value.** A 100 nF capacitor 2 mm from the pin is far more effective than a 10 $\mu F$ capacitor 20 mm away. On a PCB, route the decoupling capacitor directly between the VCC and GND pins with the shortest traces possible.
+Placement matters more than value. A 100 nF capacitor 2 mm from the pin does more than a 10 $\mu F$ capacitor 20 mm away. On a PCB, connect the capacitor between the VCC and GND pins with the shortest traces possible.
 
 ### Breadboard Decoupling
 
-On a breadboard, the long power rails have significant inductance. Reduce this by:
-- Placing capacitors as close as possible to each IC
-- Using short jumper wires
-- Running a separate ground wire directly from the IC to the power supply ground
+The long power rails of a breadboard have a large inductance. Reduce its effect:
+
+- Place a capacitor as close as possible to each chip.
+- Use short jumper wires.
+- Run a ground wire directly from the chip to the ground of the power supply.
 
 ## Ripple and Noise
 
@@ -279,21 +277,19 @@ On a breadboard, the long power rails have significant inductance. Reduce this b
 
 ### Ripple
 
-Ripple is the residual AC voltage on top of the DC output. Every power supply has some ripple.
+Ripple is a small regular wave on top of the steady output voltage. Every power supply has some.
 
-For a linear regulator, ripple comes from the input supply (typically from the rectifier filter capacitor) and is reduced by the regulator's PSRR (Power Supply Rejection Ratio). The LM1117 has about 75 dB PSRR at 120 Hz, meaning input ripple is reduced by a factor of about 5600 at the output.
+In a linear regulator, ripple comes from the input, and the regulator reduces it. How much is given by the PSRR (Power Supply Rejection Ratio). The LM1117 has a PSRR of about 75 dB at 120 Hz, so ripple at the input is about 5600 times smaller at the output.
 
-For a switching regulator, ripple comes from the switching action itself. Typical output ripple is 10 to 50 mV peak-to-peak, depending on the output capacitor and inductor values.
+In a switching regulator, ripple comes from the switching itself. It is typically 10 to 50 mV from peak to peak, and depends on the output capacitor and the inductor.
 
 ### Noise
 
-Noise is random voltage fluctuation, broader in spectrum than ripple. Linear regulators produce less noise than switching regulators. For precision ADC applications, the power supply noise must be less than 1 LSB (least significant bit) of the ADC:
-
-For a 12-bit ADC with 3.3V reference:
+Noise is a random change of voltage with no fixed frequency. Linear regulators produce less of it than switching regulators. For an accurate ADC, the supply noise must be smaller than 1 LSB (least significant bit), the smallest step the ADC can show. For a 12-bit ADC with a 3.3V reference:
 
 $$1\,LSB = \frac{3.3V}{4096} = 0.8\,mV$$
 
-Power supply noise must be well below 0.8 mV for full 12-bit accuracy. This is achievable with a good LDO and proper decoupling.
+So the supply noise must be well below 0.8 mV. A good LDO with correct decoupling can do this.
 
 ## Practical Build: 3.3V Regulated Supply
 
@@ -304,7 +300,7 @@ Power supply noise must be well below 0.8 mV for full 12-bit accuracy. This is a
 
 | Component | Quantity | Notes |
 |-----------|----------|-------|
-| Breadboard | 1 | From previous lessons |
+| Breadboard | 1 | |
 | LM1117-3.3 | 1 | TO-220 or SOT-223 package |
 | 7805 (optional) | 1 | TO-220, for comparison |
 | 9V battery + snap connector | 1 | Fresh battery preferred |
@@ -314,6 +310,7 @@ Power supply noise must be well below 0.8 mV for full 12-bit accuracy. This is a
 | LED (red) | 1 | Power indicator |
 | Resistor 1k ohm | 1 | For LED current limit |
 | Resistors: 100, 220, 470 ohm | 1 each | For load testing |
+| Resistor 22 ohm, 1 watt or higher | 1 | For the heavy load test |
 | Digital multimeter | 1 | DC voltage mode |
 | Jumper wires | Several | Male-to-male |
 
@@ -325,44 +322,46 @@ Power supply noise must be well below 0.8 mV for full 12-bit accuracy. This is a
 | 2 (center) | Output (3.3V) |
 | 3 (right) | Input |
 
-Note: the LM1117 pinout is **different** from the 7805. The 7805 is Input, GND, Output (left to right). Always check the datasheet.
+The LM1117 pinout is different from the 7805, which is Input, GND, Output from left to right. Always check the datasheet. The metal tab of the LM1117 is connected to the output, so it must not touch ground.
 
 ### Build Steps
 
 <Steps>
 1. **Place the LM1117-3.3**
-   Insert the regulator into the breadboard with the tab facing away from you. Identify the three pins using the datasheet.
+   Insert the regulator into the breadboard with the tab facing away from you. Identify the three pins from the datasheet.
 
 2. **Connect the input capacitors**
-   Place a 10 $\mu F$ electrolytic capacitor from the input pin (pin 3) to ground. Place a 100 nF ceramic capacitor in parallel (same pins). The electrolytic handles low-frequency filtering and the ceramic handles high-frequency noise.
+   Place a 10 $\mu F$ electrolytic capacitor from the input pin (pin 3) to ground, and a 100 nF ceramic capacitor across the same pins. The electrolytic supplies the slower changes of current and the ceramic the fastest ones.
 
 3. **Connect the output capacitors**
-   Place a 10 $\mu F$ electrolytic capacitor from the output pin (pin 2) to ground. Place a 100 nF ceramic capacitor in parallel. The LM1117 datasheet specifically requires a minimum of 10 $\mu F$ on the output for stability. Do not skip this.
+   Place a 10 $\mu F$ electrolytic capacitor from the output pin (pin 2) to ground, and a 100 nF ceramic capacitor across the same pins. The LM1117 datasheet requires at least 10 $\mu F$ on the output. Without it the regulator can oscillate.
 
 4. **Add the power indicator LED**
-   Connect a 1k ohm resistor and red LED in series from the output to ground. This draws about 1.6 mA and confirms the regulator is producing voltage.
+   Connect a 1k ohm resistor and red LED in series from the output to ground. This takes about 1.6 mA and shows that the regulator gives a voltage.
 
 5. **Connect the 9V battery**
-   Connect the positive terminal to the input pin and the negative terminal to ground. The LED should light up immediately.
+   Connect the positive terminal to the input pin and the negative terminal to ground. The LED lights at once.
 
 6. **Measure the output voltage (no load)**
-   Place your multimeter across the output. You should read 3.3V, plus or minus about 0.05V (within the regulator's tolerance).
+   Place your multimeter across the output. It reads 3.3V, plus or minus about 0.05V.
 
 7. **Load test with a resistor**
-   Connect a 100 ohm resistor from the output to ground. This draws $3.3V / 100\Omega = 33\,mA$. Measure the output voltage again. It should remain at 3.3V (within tolerance).
+   Connect a 100 ohm resistor from the output to ground. It takes $3.3V / 100\Omega = 33\,mA$. Measure the output voltage again. It stays at 3.3V.
 
 8. **Calculate power dissipation**
-   With the 9V battery (actual voltage may be 8.5V) and 33 mA load:
+   With the 9V battery (in practice about 8.5V) and the 33 mA load:
    $$P = (8.5V - 3.3V) \times 0.033A = 0.17W$$
-   The LM1117 should be barely warm.
+   The LM1117 is hardly warm.
 
 9. **Heavy load test**
-   Replace the 100 ohm with a 22 ohm resistor ($3.3V / 22\Omega = 150\,mA$).
+   Replace the 100 ohm with a 22 ohm resistor ($3.3V / 22\Omega = 150\,mA$). The resistor itself dissipates $3.3^2 / 22 \approx 0.5\,\text{W}$, so it must be rated 1 watt or higher. A 1/4 watt part would overheat.
    $$P = (8.5V - 3.3V) \times 0.15A = 0.78W$$
-   Measure the output voltage. It should still be close to 3.3V. The LM1117 will be warm to the touch. After about 30 seconds, measure the output again to confirm it remains stable.
+   In a TO-220 package the LM1117 becomes warm, about $0.78 \times 50 \approx 39$ C above ambient. Measure the output, and measure again after about 30 seconds. It stays close to 3.3V.
+
+   In SOT-223 at 135 C/W the same load would raise the junction about 105 C, which is past the limit. With that package, do not do this step, or use a lower input voltage.
 
 10. **Test dropout behavior**
-    Replace the 9V battery with 4xAA batteries (about 6V). The output should still be 3.3V. Now try 3xAA (about 4.5V). Still 3.3V. Try 2xAA (about 3V). The output drops below 3.3V because the input is now below $V_{out} + V_{dropout}$. This demonstrates the dropout voltage in action.
+    Replace the 9V battery with 4xAA batteries (about 6V). The output is still 3.3V. Now try 3xAA (about 4.5V). The output is still about 3.3V, but with almost no margin, because the LM1117 needs about 1.1V between input and output. Try 2xAA (about 3V). The output falls below 3.3V, because the input is now below $V_{out} + V_{dropout}$.
 </Steps>
 
 ### Verification Checklist
@@ -373,16 +372,17 @@ Note: the LM1117 pinout is **different** from the 7805. The 7805 is Input, GND, 
 | Output voltage (33 mA load) | 3.3V +/- 0.05V | ________ |
 | Output voltage (150 mA load) | 3.3V +/- 0.1V | ________ |
 | Output with 6V input (33 mA load) | 3.3V | ________ |
-| Output with 4.5V input (33 mA load) | 3.3V | ________ |
+| Output with 4.5V input (33 mA load) | ~3.3V (marginal) | ________ |
 | Output with 3.0V input (33 mA load) | Under 3.3V (dropout) | ________ |
 | Regulator temperature (150 mA, 9V in) | Warm, not hot | ________ |
 
 ### Optional: Compare with 7805
 
-If you have a 7805, build the same circuit (noting the different pinout: Input, GND, Output) and compare:
-- The 7805 needs at least 7V input to produce 5V (2V dropout)
-- The 7805 runs hotter for the same current (larger voltage drop means more wasted power)
-- Both produce stable output voltage under varying load
+If you have a 7805, build the same circuit (with its own pinout: Input, GND, Output) and compare:
+
+- The 7805 needs at least 7V at the input to give 5V.
+- For the same input and current, the regulator with the larger voltage across it wastes more power and runs hotter.
+- Both hold their output voltage when the load changes.
 
 ## Common Mistakes
 
@@ -390,15 +390,15 @@ If you have a 7805, build the same circuit (noting the different pinout: Input, 
 
 
 <Card title="Watch Out For These" icon="warning">
-- **Missing output capacitor on LM1117**: The LM1117 can oscillate without a minimum 10 $\mu F$ output capacitor. This is not optional. Read the datasheet.
-- **Wrong pinout**: The LM1117 and 7805 have different pinouts. Swapping them connects the output to the input, which can damage the regulator or connected circuits.
-- **Exceeding thermal limits**: If the regulator gets too hot to touch comfortably (above 60 C case temperature), you are approaching thermal shutdown. Reduce the load, reduce the input voltage, add a heatsink, or switch to a switching regulator.
-- **Using an electrolytic capacitor for high-frequency decoupling**: Electrolytic capacitors have high internal inductance (ESL) and are ineffective above a few hundred kHz. Always pair them with a ceramic capacitor for full-spectrum decoupling.
-- **Forgetting polarity on electrolytic capacitors**: Reversed electrolytics can fail dramatically. Double-check before applying power.
+- The LM1117 can oscillate with no output capacitor of at least 10 $\mu F$. The capacitor is required.
+- The LM1117 and the 7805 have different pinouts. A regulator connected by the wrong pinout can be destroyed, and so can the circuit it feeds.
+- A regulator that is too hot to touch (above about 60 C on its case) is near its limit. Reduce the load or the input voltage, add a heatsink, or use a switching regulator.
+- An electrolytic capacitor reacts too slowly to supply the fastest pulses. Always put a ceramic capacitor beside it.
+- An electrolytic capacitor connected the wrong way round can burst. Check the polarity before you apply power.
 </Card>
 
 :::tip[Instrument it]
-A supply that looks fine at switch-on can sag, ripple, or overheat under real load, and you cannot see any of that without measuring it. Watch the rail with an INA219 or INA226 (each reports bus voltage and current over I2C) and stick an NTC thermistor or a small temperature sensor on the regulator tab to catch thermal runaway. An [ESP32 or STM32](/education/sensor-actuator-interfacing-stm32/) logs voltage, current, and temperature together, and siliconwit.io can [trip an alert or shed the load](https://siliconwit.io) the moment the rail droops or the regulator runs hot.
+A supply that looks good at switch-on can sag or overheat under a real load, and only a measurement shows it. An INA219 or INA226 reports the voltage and current of the rail over I2C, and an NTC thermistor on the regulator tab reports its temperature. Let the firmware of the [MCU](/education/sensor-actuator-interfacing-stm32/) switch off a load when the rail falls, because that action must be fast and must work with no network. Send the logged values to [siliconwit.io](https://siliconwit.io) to see the trend and to receive an alert before the fault returns.
 :::
 
 ## How This Connects to Embedded Systems and PCB Design
@@ -407,11 +407,11 @@ A supply that looks fine at switch-on can sag, ripple, or overheat under real lo
 
 
 <Card title="Power Design Is Board Design" icon="rocket">
-- **Every MCU board is a power supply project**: The Arduino Uno uses a 7805-style regulator (NCP1117) to create 5V from the barrel jack, and an LDO to create 3.3V for the secondary supply. The STM32 Blue Pill uses an LM1117 or similar LDO. Understanding these regulators lets you troubleshoot power-related issues and design custom boards.
-- **Battery life depends on regulator efficiency**: A switching regulator at 90% efficiency gives your battery-powered project 2 to 3 times the runtime compared to a linear regulator at 40% efficiency. For the ESP32 (which draws 100 to 240 mA during WiFi transmission), this difference is substantial.
-- **Decoupling is the first thing to check**: When an MCU behaves erratically (random resets, corrupted SPI transfers, noisy ADC readings), check the decoupling capacitors first. Missing or poorly placed decoupling is the most common cause of mysterious embedded bugs.
-- **Power integrity on PCBs**: In PCB design, the ground plane, power plane, and decoupling capacitor placement are critical. A solid ground plane provides a low-impedance return path. Pour ground copper on all unused areas.
-- **Mixed-signal power**: When a board has both analog circuits (sensors, op-amps) and digital circuits (MCU, communication), the analog section often gets its own LDO to isolate it from the digital switching noise. The ground planes may be split or connected at a single point.
+- Every MCU board contains a power supply. The Arduino Uno uses a linear regulator (NCP1117, a part of the same family as the LM1117) to make 5V from the barrel jack, and an LDO to make 3.3V. The STM32 Blue Pill uses an LM1117 or a similar LDO.
+- Battery life depends on the regulator. A switching regulator at 90% efficiency gives 2 to 3 times the running time of a linear regulator at 40%. For an ESP32, which takes 100 to 240 mA while its WiFi transmits, that difference is large.
+- When an MCU resets at random or its ADC readings are noisy, check the decoupling capacitors first. A missing or badly placed capacitor is a very common cause.
+- On a PCB, a ground plane (a whole copper layer used as ground) gives the current an easy path back to the supply. Fill unused areas with ground copper.
+- On a board with analog circuits (sensors, op-amps) and digital circuits (MCU, communication), the analog part often has its own LDO, which keeps the digital switching noise away from it.
 </Card>
 
 ## Summary
@@ -429,7 +429,7 @@ A supply that looks fine at switch-on can sag, ripple, or overheat under real lo
 | Dropout | Minimum $V_{in} - V_{out}$ for regulation | Below this, output follows input minus dropout |
 | Thermal limit | $T_J = T_A + P \times \theta_{JA}$ | Must stay below 125 C |
 
-Next lesson: filters and frequency response. We will formalize the filtering concepts introduced with RC circuits and learn how to design filters for specific cutoff frequencies.
+Filters and frequency response come next: how to design an RC circuit that removes noise at a chosen frequency.
 
 <AnalogElectronicsComments />
 

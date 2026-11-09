@@ -25,44 +25,46 @@ import { Card, CardGrid, Badge, Steps, LinkButton, FileTree } from '@astrojs/sta
 
 import AnalogElectronicsComments from '../../../../components/analog-electronics/AnalogElectronicsComments.astro';
 
-A diode is the simplest semiconductor device: it allows current to flow in one direction and blocks it in the other. This one-way behavior is the foundation of rectifiers that convert AC to DC, protection circuits that guard your MCU against voltage spikes, and voltage references that keep critical circuits stable. Every relay driver, every motor controller, and every power supply you will encounter uses diodes. #AnalogElectronics #Diodes #CircuitProtection
+A battery connected backwards for one second can destroy a board. A relay that switches off can put a spike of many tens of volts on the transistor that drives it. A transformer gives AC, but every chip needs DC. One part deals with all three problems: the diode, which lets current flow in one direction and blocks it in the other. This lesson shows how a diode behaves, how it turns AC into DC, and where to place it so that a spike or a reversed supply does no harm. #AnalogElectronics #Diodes #CircuitProtection
 
 ## How a Diode Works
 
-A diode is made from a junction of two types of semiconductor material: P-type (positive, with extra "holes") and N-type (negative, with extra electrons). The boundary between them is called the PN junction.
+A diode has two leads, the anode and the cathode. Current can flow from the anode to the cathode, and not the other way. A stripe on the body marks the cathode. Inside, two kinds of semiconductor material meet: P-type on the anode side and N-type on the cathode side. Their boundary is the PN junction.
 
 ### The One-Way Valve Analogy
 
-Think of a diode as a check valve in a water pipe. Water (current) flows freely in one direction but is blocked in the other. The valve requires a small amount of pressure (voltage) to open. Below that threshold, even the "forward" direction is blocked.
+A diode is like a check valve in a water pipe. Water flows freely in one direction and is blocked in the other. The valve needs a small pressure to open. Below that pressure nothing flows, even in the forward direction.
 
 ### Forward Bias
 
-When the anode (P-side) is more positive than the cathode (N-side) by at least the forward voltage $V_f$, the diode conducts. For a silicon diode, $V_f \approx 0.7V$. For a Schottky diode, $V_f \approx 0.3V$. For an LED, $V_f$ ranges from about 1.8V (red) to 3.3V (blue/white).
+A diode is forward biased when its anode is more positive than its cathode. It conducts when the difference reaches the forward voltage $V_f$, the small pressure that opens the valve. For a silicon diode, $V_f \approx 0.7V$. For a Schottky diode, a type built for a low forward voltage, $V_f \approx 0.3V$. For an LED, $V_f$ is from about 1.8V (red) to 3.3V (blue and white).
 
-In forward bias, the diode drops a roughly constant voltage $V_f$ regardless of how much current flows through it (within its rating). This is different from a resistor, where the voltage drop scales with current.
+A conducting diode keeps about the same voltage $V_f$ across itself whether the current is small or large (within its rating). A resistor is different: its voltage rises in proportion to the current.
 
 ### Reverse Bias
 
-When the cathode is more positive than the anode, the diode blocks current. Only a tiny leakage current (typically nanoamps for silicon diodes) flows in this state. The diode can withstand reverse voltage up to its rated reverse breakdown voltage ($V_{BR}$). Beyond that, the diode breaks down and current flows uncontrollably, usually destroying the device.
+A diode is reverse biased when its cathode is more positive than its anode. It blocks. Only a very small leakage current flows (nanoamps for a silicon diode). The diode can block up to its reverse breakdown voltage ($V_{BR}$). Above that voltage it conducts without control, and an ordinary diode is usually destroyed.
 
 ### The Diode Equation (Optional)
 
-The current through a diode is described by the Shockley diode equation:
+The Shockley diode equation gives the exact current $I$ through a diode. It shows why the forward voltage changes so little: the current multiplies by ten for each 60 to 120 mV more.
 
 $$I = I_S \left(e^{V / nV_T} - 1\right)$$
 
 Where:
-- $I_S$ = reverse saturation current (typically $10^{-12}$ A for silicon)
-- $V$ = voltage across the diode
-- $n$ = ideality factor (1 to 2)
+- $I_S$ = reverse saturation current (about $10^{-12}$ A for silicon)
+- $V$ = voltage across the diode (volts)
+- $n$ = ideality factor (1 to 2, no unit)
 - $V_T$ = thermal voltage ($\approx 26\,mV$ at room temperature)
 
-For practical circuit design, you rarely need this equation. The approximation "0.7V drop when conducting, no current when reverse biased" handles most situations.
+For circuit design you seldom need it. "0.7V when conducting, no current when reverse biased" is enough for most work.
 
 ## Common Diode Types
 
 <InArticleAd />
 
+
+All diodes pass current one way. They differ in their forward voltage and in the work they are built for.
 
 | Type | Forward Voltage | Key Use | Common Part |
 |------|----------------|---------|-------------|
@@ -77,11 +79,11 @@ For practical circuit design, you rarely need this equation. The approximation "
 <InArticleAd />
 
 
-Rectifiers convert alternating current (AC) to direct current (DC). This is the first stage of every AC power supply.
+Alternating current (AC) changes direction 50 or 60 times each second. Electronics needs direct current (DC), which flows one way. A rectifier converts AC to DC, and it is the first stage of a power supply that runs from AC. Build rectifiers only on the low-voltage side of a transformer or adapter. Work on mains wiring is for a licensed electrician.
 
 ### Half-Wave Rectifier
 
-The simplest rectifier uses a single diode. During the positive half-cycle of the AC input, the diode conducts and the output follows the input (minus the 0.7V diode drop). During the negative half-cycle, the diode blocks and the output is zero.
+The simplest rectifier is one diode. In the positive half of each AC cycle the diode conducts, and the output follows the input less the 0.7V diode drop. In the negative half the diode blocks, and the output is zero.
 
 ```text
            [D1] 1N4007
@@ -97,40 +99,43 @@ AC in o--------------+---o  GND
   Vout = Vpeak - 0.7V (diode drop)
 ```
 
-The output is pulsating DC. Adding a filter capacitor smooths the pulses into a more stable DC voltage with some residual ripple.
-
-**Ripple voltage** for a half-wave rectifier with capacitor filter:
+Without the capacitor the output is a row of pulses with gaps between them. The filter capacitor charges at each peak and supplies the load during the gap. Its voltage falls a little before the next peak arrives. This fall is the ripple voltage. A larger load current $I_{load}$ (amperes) makes it larger. A larger capacitor $C$ (farads) or a higher AC frequency $f$ (50 or 60 Hz) makes it smaller:
 
 $$V_{ripple} \approx \frac{I_{load}}{f \times C}$$
 
-Where $f$ is the AC frequency (50 or 60 Hz) and $C$ is the filter capacitor value.
-
 ### Full-Wave Bridge Rectifier
 
-A bridge rectifier uses four diodes arranged so that both halves of the AC cycle produce output current. This doubles the effective frequency, reducing ripple and making filtering easier.
+A bridge rectifier has four diodes, arranged so that both halves of the AC cycle send current to the output in the same direction. The capacitor is charged twice in each cycle, so the gaps are half as long.
 
 ```
-         D1    D3
-AC ~──┬──►──┬──►──┬── +Vout
-      │     │     │
-      │     │     ├── C (filter)
-      │     │     │
-AC ~──┴──►──┴──►──┴── GND
-         D2    D4
+  Full-wave bridge rectifier
+
+        ┌──────────────────┬─────────┬──── +Vout
+        │                  │         │
+       ─┴─                ─┴─        │
+        ▲ D1               ▲ D3    ──┴──
+        │                  │       ──┬── C (filter)
+        ├── AC1 ~  ~ AC2 ──┤         │
+        │                  │         │
+       ─┴─                ─┴─        │
+        ▲ D2               ▲ D4      │
+        │                  │         │
+        └──────────────────┴─────────┴──── GND
+
+  AC1 positive: AC1, D1, +Vout, load, GND, D4, AC2
+  AC2 positive: AC2, D3, +Vout, load, GND, D2, AC1
 ```
 
-The output voltage is the AC peak minus two diode drops (about 1.4V for silicon diodes). The ripple formula becomes:
+The current always passes through two diodes, so the output is the AC peak less two diode drops (about 1.4V for silicon). The ripple is half that of a half-wave rectifier with the same capacitor:
 
 $$V_{ripple} \approx \frac{I_{load}}{2f \times C}$$
-
-The factor of 2 in the denominator means a bridge rectifier produces half the ripple of a half-wave rectifier for the same capacitor value.
 
 ## Zener Diode Voltage Regulation
 
 <InArticleAd />
 
 
-A Zener diode is designed to operate in reverse breakdown. Unlike a regular diode that is damaged by reverse breakdown, a Zener diode maintains a stable voltage across it (the Zener voltage, $V_Z$) when reverse biased beyond $V_Z$.
+A Zener diode is built to work in reverse breakdown without damage. Connected in reverse, it blocks until the voltage reaches its Zener voltage $V_Z$. Then it conducts and holds the voltage across itself at $V_Z$. This gives a simple way to make a steady voltage from a higher one.
 
 ### Zener Regulator Circuit
 
@@ -142,21 +147,22 @@ Vin ──── R (series) ──┬── Vout = Vz
                       └── GND
 ```
 
-The series resistor limits current through the Zener. The resistor value is calculated as:
+The series resistor has the difference $V_{in} - V_Z$ across it, and it carries the current of the Zener and of the load together. Ohm's law gives its value:
 
 $$R = \frac{V_{in} - V_Z}{I_Z + I_{load}}$$
 
-Where $I_Z$ is the Zener bias current (typically 5 to 20 mA for stable regulation) and $I_{load}$ is the current drawn by whatever is connected to $V_{out}$.
+Here $I_Z$ is the current kept flowing in the Zener (5 to 20 mA gives steady regulation) and $I_{load}$ is the current taken by whatever is connected to $V_{out}$.
 
 ### Zener Limitations
 
-Zener regulators are simple but inefficient. The series resistor wastes power as heat, and the Zener itself dissipates power:
+A Zener regulator is simple and wasteful. The series resistor turns power into heat, and so does the Zener:
 
 $$P_{Zener} = V_Z \times I_Z$$
 
-For loads drawing more than about 50 mA, a dedicated voltage regulator IC (Lesson 6) is a much better choice. Zener diodes are still useful for:
-- Voltage clamping (limiting a signal to a safe range)
-- Voltage references in precision circuits
+For a load above about 50 mA, a voltage regulator chip is a much better choice. Zener diodes are still useful for:
+
+- Voltage clamping (keeping a signal inside a safe range)
+- Voltage references in precise circuits
 - Overvoltage protection on input pins
 
 ## Flyback Protection
@@ -164,38 +170,34 @@ For loads drawing more than about 50 mA, a dedicated voltage regulator IC (Lesso
 <InArticleAd />
 
 
-When current through an inductive load (motor, relay, solenoid) is suddenly interrupted, the inductor produces a large voltage spike in the opposite direction. Recall from Lesson 2:
+A relay coil, a motor and a solenoid are inductive loads: each contains a coil, and a coil resists a change in its current. The voltage across a coil of inductance $L$ depends on how fast its current changes:
 
 $$V_L = L \frac{dI}{dt}$$
 
-If $dI/dt$ is very large (current dropping to zero in microseconds), the voltage spike can reach hundreds of volts, enough to destroy a transistor switch or an MCU GPIO pin.
+When a switch opens, the current must fall to zero in microseconds, so $dI/dt$ is very large. The coil makes a voltage spike that can reach hundreds of volts, enough to destroy the transistor that switches it or a pin of the microcontroller (MCU).
 
 ### The Flyback Diode
 
-A diode placed in reverse (cathode to positive supply, anode to ground side of the inductor) across the inductive load provides a safe path for the current when switching stops. The inductor's energy dissipates through the diode instead of creating a destructive voltage spike.
+A diode across the coil gives the coil current a path when the switch opens. The current circulates through the diode and dies away, and no spike forms. The cathode goes to the positive supply side of the coil, so the diode is reverse biased and does nothing while the coil is on.
 
 ```text
-    +5V
-     |
-     +-------+
-     |       |
-   Relay   [D1] 1N4007 (flyback)
-   Coil    cathode at top
-     |       |
-     +-------+
-     |
-     +---> Collector (2N2222)
-     |
-GPIO --[Rb]-- Base
-     |
-    GND (Emitter)
-
-  D1 is reverse biased during normal
-  operation. When transistor turns off,
-  D1 clamps the inductive spike.
+          +5V
+           |
+     +-----+-----+
+     |           |
+   Relay       [D1]  1N4007, cathode
+   coil          |   (stripe) at the top
+     |           |
+     +-----+-----+
+           |
+       Collector
+GPIO-[Rb]-Base    (2N2222)
+        Emitter
+           |
+          GND
 ```
 
-**This is not optional.** Every inductive load driven by a transistor or MOSFET switch must have a flyback diode. The 1N4007 is a common choice for relays and small motors. For faster switching applications, a Schottky diode (1N5819) is preferred because its lower forward voltage and faster recovery time clamp the spike more effectively.
+Every inductive load switched by a transistor must have a flyback diode. The 1N4007 is common for relays and small motors. For fast, repeated switching a Schottky diode (1N5819) is better, because it turns on and off faster.
 
 ## ESD and Reverse Polarity Protection
 
@@ -204,7 +206,7 @@ GPIO --[Rb]-- Base
 
 ### Reverse Polarity Protection
 
-A diode in series with the power input prevents damage if the power supply is connected backwards:
+A diode in series with the power input blocks the current if the supply is connected backwards:
 
 ```text
               [D1]
@@ -219,11 +221,11 @@ Battery - o--------+--- GND (to circuit)
   Use Schottky for lower 0.3V drop
 ```
 
-The diode drops 0.7V from the supply, which is acceptable in many applications. For lower loss, use a Schottky diode (0.3V drop) or a P-channel MOSFET as a reverse polarity switch (millivolt drop).
+The cost is the diode drop: the circuit receives 0.7V less than the supply. A Schottky diode loses only 0.3V. A P-channel MOSFET (a transistor used as a switch) loses a few millivolts.
 
 ### TVS (Transient Voltage Suppressor) Diodes
 
-TVS diodes are specialized Zener-like devices designed to absorb large transient voltage spikes (from ESD, lightning, or switching events). They clamp the voltage to a safe level within nanoseconds. You will find TVS diodes on USB ports, Ethernet ports, and any connector exposed to the outside world on production PCBs.
+A TVS diode is like a Zener built to absorb a short, large spike, such as electrostatic discharge (ESD, the spark from a charged hand) or a nearby lightning strike. It limits the voltage to a safe level within nanoseconds. Finished boards have TVS diodes on USB ports, Ethernet ports and other connectors that people touch.
 
 ## Practical Build: Half-Wave Rectifier and Flyback Protection
 
@@ -234,7 +236,7 @@ TVS diodes are specialized Zener-like devices designed to absorb large transient
 
 | Component | Quantity | Notes |
 |-----------|----------|-------|
-| Breadboard | 1 | From previous lessons |
+| Breadboard | 1 | The one from the resistor and capacitor builds |
 | 1N4007 diodes | 4 | General purpose rectifier |
 | Zener diode 5.1V | 1 | 1/2 watt rating |
 | Electrolytic capacitor 470 $\mu F$ | 1 | 16V or higher |
@@ -248,9 +250,7 @@ TVS diodes are specialized Zener-like devices designed to absorb large transient
 
 ### Circuit 1: Half-Wave Rectifier with Filter
 
-Since most beginners do not have an AC source, we will simulate one using a function generator or by manually toggling a connection. If you have a small transformer (e.g., 9V AC from a wall adapter with exposed secondary), you can use that.
-
-For the breadboard version without AC:
+Most beginners have no safe AC source, so this build uses the 5V DC supply and you switch it by hand. A function generator (an instrument that makes test signals) also works. Do not use the mains.
 
 <Steps>
 1. **Build the rectifier**
@@ -263,13 +263,13 @@ For the breadboard version without AC:
    Connect an LED with a 220 ohm resistor from the capacitor's positive side to ground.
 
 4. **Connect and disconnect power**
-   Rapidly connect and disconnect the 5V supply. This simulates a crude AC input. The LED should stay lit briefly after disconnection because the capacitor holds its charge. With a true AC source, the LED would stay lit continuously, with the capacitor smoothing the pulsating DC.
+   Connect and disconnect the 5V supply quickly, several times. This is a rough copy of an AC input. The LED stays lit for a moment after each disconnection, because the capacitor supplies it. With a true AC source the LED would stay lit all the time.
 
 5. **Measure the output voltage**
-   With power connected, measure across the capacitor. You should see approximately 4.3V (5V minus the 0.7V diode drop).
+   With power connected, measure across the capacitor. You should read about 4.3V (5V less the 0.7V diode drop).
 
 6. **Reverse the diode**
-   Flip the diode and reconnect power. The LED should not light because the diode blocks current in this direction. This demonstrates the one-way property of the diode.
+   Turn the diode round and reconnect power. The LED does not light, because the diode blocks current in this direction.
 </Steps>
 
 ### Circuit 2: Zener Voltage Regulator
@@ -279,34 +279,34 @@ For the breadboard version without AC:
    Connect a 1k ohm resistor from the 5V rail to a row. Connect a 5.1V Zener diode from that row to ground, with the cathode (stripe) facing the resistor (toward 5V).
 
 2. **Measure the Zener voltage**
-   Place your multimeter across the Zener diode. You should read approximately 5.1V. Wait, that does not seem right with a 5V supply. The Zener needs about 0.1V of headroom across the resistor, so with only 5V in, the regulation may be marginal.
+   Place your multimeter across the Zener diode. You will read close to 5V (the supply voltage), not 5.1V. A Zener can only regulate when the input is higher than $V_Z$. With only 5V in, the Zener does not break down, almost no current flows through the resistor, and there is no regulation.
 
 3. **Increase the supply voltage**
    If you have a 9V battery, use that instead. Now the resistor drops approximately 3.9V ($9V - 5.1V$), and the Zener maintains a stable 5.1V output. Calculate the Zener current: $I_Z = 3.9V / 1000\Omega = 3.9\,mA$.
 
 4. **Add a load**
-   Connect an LED with a 220 ohm resistor across the Zener output. The output voltage should remain close to 5.1V as long as the total current does not exceed what the series resistor can supply.
+   Connect an LED with a 10k ohm resistor across the Zener output. The LED glows dimly and draws about $(5.1 - 1.9)/10{,}000 \approx 0.3\,\text{mA}$. The output voltage should remain close to 5.1V as long as the load current stays below what the series resistor can supply (3.9 mA here). A 220 ohm resistor would ask for about 15 mA, far more than 3.9 mA, and the output would fall to about 3V.
 
 5. **Verify regulation**
-   Measure the output voltage with and without the LED load. The voltage should remain stable (within 0.1 to 0.2V). This is voltage regulation in action.
+   Measure the output voltage with and without the LED load. It should stay within 0.1 to 0.2V. This is voltage regulation.
 </Steps>
 
 ### Circuit 3: Flyback Diode Demonstration (Optional)
 
-If you have a small relay and a transistor:
+For this you need a small relay and a transistor. The transistor is used here as a switch that a small signal turns on and off.
 
 <Steps>
 1. **Build the relay driver**
-   Connect the relay coil between 5V and the collector of a 2N2222 NPN transistor. Connect the emitter to ground. Connect a 1k resistor from a 3.3V or 5V signal (simulating a GPIO pin) to the base.
+   Connect the relay coil between 5V and the collector of a 2N2222 NPN transistor. Connect the emitter to ground. Connect a 1k resistor from a 3.3V or 5V signal (in place of an MCU pin) to the base.
 
 2. **Without flyback diode**
-   Toggle the base signal on and off. If you have an oscilloscope on the collector, you will see a large negative voltage spike (potentially tens of volts) when the relay turns off. This spike travels back to whatever is driving the base, potentially damaging it.
+   Switch the base signal on and off. An oscilloscope on the collector shows a large positive spike, tens of volts above the 5V supply, each time the relay turns off. This spike can pass the voltage rating of the transistor and damage it.
 
 3. **Add the flyback diode**
-   Place a 1N4007 diode across the relay coil with the cathode connected to the +5V side and the anode to the collector side. The diode is reverse-biased during normal operation (no current through it), but when the relay switches off, the spike forward-biases the diode, providing a safe discharge path.
+   Place a 1N4007 diode across the relay coil, with the cathode on the +5V side and the anode on the collector side. While the relay is on, the diode is reverse biased and carries no current. When the relay switches off, the spike forward biases the diode, and the coil current flows through it.
 
 4. **Observe the difference**
-   With the flyback diode in place, the collector voltage spike is clamped to about 5.7V (5V + 0.7V diode drop) instead of spiking to destructive levels.
+   With the flyback diode, the collector voltage rises only to about 5.7V (5V + 0.7V diode drop).
 </Steps>
 
 ### Verification Checklist
@@ -326,10 +326,10 @@ If you have a small relay and a transistor:
 
 
 <Card title="Watch Out For These" icon="warning">
-- **Diode installed backwards**: A reversed diode blocks current when you expect it to flow. Always check the stripe marking (cathode) against your circuit diagram.
-- **Forgetting the flyback diode**: This is the number one cause of transistor failure in hobbyist projects. If you are switching anything with a coil (relay, motor, solenoid), add a flyback diode. Period.
-- **Zener confusion**: A Zener diode looks like a regular diode. Label it or keep it in its labeled bag. Using a regular diode where you need a Zener (or vice versa) produces unexpected behavior.
-- **Exceeding Zener power rating**: If the Zener dissipates more power than its rating (typically 0.5W or 1W for through-hole parts), it overheats. Calculate: $P = V_Z \times I_Z$.
+- A diode fitted backwards blocks the current you expect. Check the stripe (cathode) against your circuit diagram.
+- A missing flyback diode is a very common cause of failed transistors. If you switch anything with a coil (relay, motor, solenoid), fit one.
+- A Zener diode looks like an ordinary diode. Keep it in a labelled bag. One used in place of the other gives a circuit that does not behave as designed.
+- A Zener that dissipates more than its rating (usually 0.5W or 1W) overheats. Calculate $P = V_Z \times I_Z$.
 </Card>
 
 ## How This Connects to Embedded Systems
@@ -338,11 +338,11 @@ If you have a small relay and a transistor:
 
 
 <Card title="Diodes Protect Your MCU" icon="rocket">
-- **Flyback diodes on relay and motor drivers**: The STM32 sensor interfacing course uses a flyback diode when driving a relay from a GPIO pin through a transistor. Without it, the voltage spike when the relay de-energizes can destroy the transistor and damage the MCU pin.
-- **Reverse polarity protection**: Adding a Schottky diode at the power input of your custom board prevents damage if someone plugs the battery in backwards.
-- **Voltage clamping on inputs**: Zener diodes or TVS diodes on external input pins protect the MCU from overvoltage events. Many MCU inputs are rated for 3.3V or 5V maximum, and a transient spike can permanently damage the input buffer.
-- **Power supply rectification**: If your project runs from an AC adapter, a bridge rectifier converts AC to DC before the voltage regulator. Understanding the diode drop and ripple calculation lets you select the right transformer and filter capacitor.
-- **LED indicator circuits**: Every status LED on a PCB has a diode (the LED itself) and a current-limiting resistor. The forward voltage of the LED color determines the resistor value.
+- Relay and motor drivers. An MCU pin drives a relay through a transistor, with a flyback diode across the coil. Without the diode, the spike at switch-off can destroy the transistor and damage the pin.
+- Reverse polarity. A Schottky diode at the power input of your board prevents damage when someone connects the battery backwards.
+- Input clamping. Many MCU inputs accept 3.3V or 5V at most. A Zener or TVS diode on an outside input keeps a spike from damaging it.
+- Rectification. If your project runs from an AC adapter, a bridge rectifier converts AC to DC before the voltage regulator. The diode drop and the ripple formula let you choose the transformer and the filter capacitor.
+- Indicator LEDs. Each status LED is a diode with a current-limiting resistor. The forward voltage of the LED color sets the resistor value.
 </Card>
 
 ## Summary
@@ -360,7 +360,7 @@ If you have a small relay and a transistor:
 | Flyback diode | Clamps inductive kick | Always use with relays, motors, solenoids |
 | Reverse polarity protection | Series diode blocks wrong polarity | Schottky for lower loss |
 
-Next lesson: transistors. With diodes you learned about one PN junction. A transistor has two junctions, and this gives it the ability to switch and amplify, making it the foundation of every digital and analog circuit.
+A diode has one PN junction. A transistor has two, and with them it can switch and amplify. Transistors are the next subject.
 
 <AnalogElectronicsComments />
 
