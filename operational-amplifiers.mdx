@@ -87,18 +87,18 @@ In a microcontroller, the ADC input contains a small sampling capacitor. Each me
 
 The non-inverting amplifier makes the signal larger and keeps its direction. The resistors $R_f$ (feedback resistor) and $R_1$ form a voltage divider that returns a fraction of the output to the inverting input. The op-amp raises its output until that fraction equals $V_{in}$ (rule 2), so the output is larger than the input:
 
-```
-               R_f
-         ┌────┤├────┐
-         │          │
-V_in ──>─┤ +    OUT ├──┬── V_out
-         │          │  │
-    ┌──>─┤ -        │  │
-    │    └──────────┘  │
-    │                  │
-    ├──── R_1 ─── GND  │
-    │                  │
-    └──────────────────┘
+```text
+                 ┌────────┐
+V_in ──────────>─┤ +      │
+                 │    OUT ├──┬──> V_out
+            ┌──>─┤ -      │  │
+            │    └────────┘  │
+            │                │
+            ├──────[R_f]─────┘
+            │
+          [R_1]
+            │
+           GND
 ```
 
 $$V_{out} = V_{in} \times \left(1 + \frac{R_f}{R_1}\right)$$
@@ -153,7 +153,7 @@ The output is a yes or a no made from two analog voltages: "is the temperature a
   Vsensor < Vref: Vout = 0V
 ```
 
-A chip made as a comparator (such as the LM393) is faster and its output is made for digital logic. An op-amp is suitable for slow signals and for trying an idea.
+A chip made as a comparator (such as the LM393) is faster and its output is made for digital logic. The LM393 output can only pull down, so it needs a pull-up resistor (about 10k) to the logic supply. An op-amp is suitable for slow signals and for trying an idea.
 
 ### 5. Differential Amplifier
 
@@ -315,6 +315,35 @@ The buffered signal goes to op-amp B, a non-inverting amplifier. A potentiometer
 | Output change when warming thermistor | Decreases (NTC) | ________ |
 | Supply current (total circuit) | Under 5 mA | ________ |
 
+**Check it.** Gain 1.2 needs the potentiometer at 2k with $R_1 = 10k$ (set it with the power off, meter on ohms). Turn the output back into a temperature and compare it with a thermometer beside the thermistor. B = 3950 is a common value; use your datasheet's:
+
+```python
+import math
+
+# Turn the amplifier output back into a temperature (10k NTC, B = 3950, 10k fixed resistor on top)
+VCC, R_FIXED, GAIN = 5.0, 10_000, 1.2
+R25, BETA = 10_000, 3950
+
+def temperature_c(v_out):
+    v_node = v_out / GAIN                       # undo the amplifier gain
+    r_ntc = R_FIXED * v_node / (VCC - v_node)   # undo the voltage divider
+    t_k = 1 / (1 / 298.15 + math.log(r_ntc / R25) / BETA)
+    return t_k - 273.15
+
+for v in (3.0, 2.0, 1.58):
+    print(f"{v:.2f} V at pin 7 -> {temperature_c(v):5.1f} C")
+```
+
+```text
+3.00 V at pin 7 ->  25.0 C
+2.00 V at pin 7 ->  41.5 C
+1.58 V at pin 7 ->  50.1 C
+```
+
+Within 1 to 2 degrees is correct. An error that grows away from 25 degrees points to a wrong B value.
+
+**In a cold room this build fails.** Below about 10 degrees the divider gives more than 3.3V, too much for the ADC even at gain 1; below about 7 degrees it passes the 3.5V top of the LM358 input range. On a cold site, feed the divider from the 3.3V supply of the MCU: it can never pass 3.3V, and it follows the ADC reference.
+
 ### Dealing with LM358 Output Limitations
 
 The highest LM358 output, about $V_{CC} - 1.5V = 3.5V$, suits this build, because the ADC range ends at 3.3V. For the full range of the supply, the MCP6002 has the same pinout and can replace the LM358.
@@ -339,7 +368,7 @@ The differential and instrumentation amplifiers described in this lesson are wha
 <InArticleAd />
 
 <Card title="Op-Amps Between Sensors and ADCs" icon="rocket">
-- ADC source impedance. The STM32 reference manual recommends a source impedance below 10k ohm for 12-bit accuracy. A voltage follower gives it.
+- ADC source impedance. The STM32F103 datasheet allows from about 0.4k ohm at the shortest sampling time to about 50k ohm at long sampling times, for 12-bit accuracy. A 10k and 10k divider has a source impedance of 5k ohm. A voltage follower gives almost 0 ohm, so any sampling time works.
 - Signal scaling. A sensor that gives 0 to 200 mV must become 0 to 3.3V for the ADC. A non-inverting amplifier with a gain of $3.3 / 0.2 = 16.5$ does this.
 - Threshold detection. A comparator can raise an interrupt in the MCU when a sensor passes a set level, so the MCU does not need to keep measuring.
 - Active filters. An op-amp with resistors and capacitors makes a filter with a sharper cutoff than an RC filter alone.

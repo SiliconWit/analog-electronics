@@ -366,17 +366,22 @@ Without a function generator or an oscilloscope:
 
 ### Measurement Table
 
-The predictions assume a cutoff of exactly 1 kHz. With 10k and 15 nF it is 1061 Hz, so readings near the cutoff will be slightly higher.
+The predictions are for the circuit you built, 10k and 15 nF, with a cutoff of 1061 Hz. They hold for a sine wave input.
 
 | Frequency (Hz) | Predicted $V_{out}/V_{in}$ | Measured $V_{out}/V_{in}$ | Predicted dB | Measured dB |
 |----------------|---------------------------|--------------------------|-------------|------------|
 | 10 | 1.000 | ________ | 0.0 | ________ |
-| 100 | 0.995 | ________ | -0.04 | ________ |
-| 500 | 0.894 | ________ | -0.97 | ________ |
-| 1000 ($f_c$) | 0.707 | ________ | -3.0 | ________ |
-| 2000 | 0.447 | ________ | -7.0 | ________ |
-| 5000 | 0.196 | ________ | -14.2 | ________ |
-| 10000 | 0.0995 | ________ | -20.0 | ________ |
+| 100 | 0.996 | ________ | -0.04 | ________ |
+| 500 | 0.905 | ________ | -0.87 | ________ |
+| 1000 (near $f_c$) | 0.728 | ________ | -2.8 | ________ |
+| 2000 | 0.469 | ________ | -6.6 | ________ |
+| 5000 | 0.208 | ________ | -13.7 | ________ |
+| 10000 | 0.106 | ________ | -19.5 | ________ |
+
+**Check it.** Find the frequency at which your ratio passes 0.707: that is your measured cutoff. With a 5% resistor and a 10% capacitor, anything from about 900 Hz to 1220 Hz is correct. Outside that range, suspect the capacitor value first. Two bench effects also move it:
+
+- The probe adds capacitance. A scope probe set to x1 adds about 100 pF, which hardly matters with 15 nF but almost doubles the 150 pF of the band-pass example. Use the x10 setting.
+- A square wave does not follow this table, because it contains higher harmonics. Well above the cutoff, check the triangle-shaped ripple instead: a 0 to 3.3V square wave at 10 kHz through 10k and 15 nF gives about $3.3 / (4 \times 10{,}000 \times 0.00015) = 0.55V$ peak to peak.
 
 ## Common Mistakes
 

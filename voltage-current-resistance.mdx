@@ -225,7 +225,7 @@ That is close enough. In practice you might use $R_1 = 10k\Omega$ and $R_2 = 20k
 
 ### Voltage Divider Limitations
 
-A voltage divider is not a power supply. Anything you connect to the output (the load) is a resistor in parallel with $R_2$, so the output voltage falls. A divider works only when the load takes almost no current:
+A voltage divider is not a power supply. Anything you connect to the output (the load) is a resistor in parallel with $R_2$, so the output voltage falls. A 10k load on the 10k and 10k divider makes the lower part 5k, and the output drops from 2.5V to 1.67V. Even a 100k load pulls it down to 2.38V, about 5 percent low. A divider works only when the load takes almost no current:
 
 - Reducing a signal level (5V logic to a 3.3V logic input)
 - Reading the position of a potentiometer (a resistor with a sliding contact)
@@ -274,7 +274,7 @@ To power a circuit, use a voltage regulator, a part that holds its output voltag
    Add both measurements. They should total about 5V, the supply voltage.
 
 8. **Measure current**
-   Remove one jumper and connect the multimeter in its place, set to mA. The current now passes through the meter. You should read 13 to 14 mA.
+   Turn the power off. Move the red meter lead to the socket marked mA and set the dial to mA. Remove one jumper and connect the meter in its place, so the current passes through the meter. Power on. You should read 13 to 14 mA. Then move the red lead back to the V socket: a meter left in the mA socket is almost a short circuit, and the next voltage measurement blows its fuse.
 </Steps>
 
 ### Circuit 2: Voltage Divider
@@ -303,6 +303,8 @@ To power a circuit, use a voltage regulator, a part that holds its output voltag
 | Current through LED | ~13-14 mA | ________ |
 | Voltage divider output (1k + 2k) | ~3.33V | ________ |
 | Voltage divider output (10k + 10k) | ~2.5V | ________ |
+
+**Check it.** Your numbers will not be exact, and you should know how far off is still correct. A USB supply may give 4.75V to 5.25V, a gold-band resistor may be 5 percent off, and a red LED may need 1.8V to 2.2V. Together these allow an LED current from about 11 mA to 16.5 mA. For the divider, first measure the supply, then divide the output by it: the 1k and 2k divider should give 0.64 to 0.69 at any supply voltage. A value outside these ranges has a cause. Close to 0 mA means an open joint or a meter fuse that has blown. A divider ratio far from 0.667 means a resistor of the wrong value: read its bands again or measure it with the power off.
 
 ## Common Mistakes
 
@@ -345,7 +347,7 @@ A microcontroller (MCU) is a small computer on one chip. Its GPIO pins (general 
 - A potentiometer read by an ADC is a voltage divider. The divider equation turns the ADC number into a position.
 - A 5V sensor output that goes to a 3.3V MCU input needs a voltage divider.
 - A pull-up or pull-down resistor, to the supply or to ground, gives a pin a known voltage when nothing drives it. Its value sets the current and the switching speed.
-- Small surface-mount resistors (sizes 0402, 0603, 0805) have lower power ratings, so the size must match the power.
+- Small surface-mount resistors have lower power ratings, typically 1/16 W for size 0402, 1/10 W for 0603 and 1/8 W for 0805, so the size must match the power. The 60 mW LED resistor fits an 0603 part; it would be close to the limit of an 0402.
 </Card>
 
 ## Summary

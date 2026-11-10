@@ -111,13 +111,13 @@ Least base current:
 
 $$I_B = \frac{I_C}{\beta} = \frac{70\,mA}{75} = 0.93\,mA$$
 
-With an overdrive of about 5 times, choose $I_B = 5\,mA$.
+An overdrive of 5 times gives $5 \times 0.93 = 4.7\,mA$. Round up and choose $I_B = 5\,mA$.
 
 Base resistor:
 
 $$R_B = \frac{3.3V - 0.7V}{5\,mA} = \frac{2.6V}{0.005A} = 520\,\Omega$$
 
-Use a standard 470 ohm or 560 ohm resistor. The pin supplies about 5 mA, which is below the working figure of about 8 mA for an STM32F103 pin and 20 mA for an ATmega328P pin.
+Use a standard 470 ohm (5.5 mA) or 560 ohm (4.6 mA) resistor. The pin supplies about 5 mA, which is below the working figure of about 8 mA for an STM32F103 pin and 20 mA for an ATmega328P pin.
 
 Fit a flyback diode across the relay coil. A coil that is switched off makes a voltage spike, and the diode gives the coil current a safe path.
 
@@ -163,7 +163,7 @@ GPIO --[Rg] 220R --- Gate
 
 <Tabs>
 <TabItem label="Logic-Level MOSFET">
-Made to turn fully on with a gate voltage of 3.3V or 5V. The $V_{GS(th)}$ is low (about 1 to 2V), and the MOSFET is fully on at 3.3V to 4.5V. Examples: IRLZ44N, IRL540N, 2N7000.
+Made to turn fully on with a gate voltage of 3.3V or 5V. The $V_{GS(th)}$ is low (about 1 to 2V), and the MOSFET is fully on at 3.3V to 4.5V. Examples: IRLZ44N, IRL540N, 2N7000. Read the gate voltage in the datasheet's $R_{DS(on)}$ line: the 2N7000 is specified at 4.5V and its threshold can be as high as 3V, so at 3.3V it may only half turn on.
 
 An MCU pin can drive these directly, through a gate resistor.
 </TabItem>
@@ -187,18 +187,18 @@ An N-channel MOSFET (IRLZ44N) switches a small DC motor that takes 500 mA at 12V
 From the datasheet:
 
 - $V_{GS(th)}$ = 1 to 2V (logic-level)
-- $R_{DS(on)}$ at $V_{GS} = 3.3V$: about 0.04 ohm
+- $R_{DS(on)}$: at most 0.035 ohm at $V_{GS} = 4V$. The datasheet gives no figure at 3.3V; take about 0.04 ohm and check it against the output curve in the datasheet
 - $I_D$ max: 47A, far more than the motor needs
 
 A MOSFET that is on behaves as a small resistor, so the power it turns into heat is $I^2 R$:
 
 $$P = I_D^2 \times R_{DS(on)} = (0.5)^2 \times 0.04 = 0.01\,W = 10\,mW$$
 
-A BJT that is on keeps about 0.2V across itself. In the same circuit it would dissipate:
+A BJT that is on keeps at least about 0.2V across itself. In the same circuit it would dissipate:
 
 $$P = V_{CE(sat)} \times I_C = 0.2V \times 0.5A = 100\,mW$$
 
-That is ten times more, and it is why MOSFETs are preferred for switching power.
+That is ten times more, and it is the best case. A 2N2222 at 500 mA is specified at up to 1V (0.5 W, close to its 0.625 W limit) with 50 mA of base current, which no MCU pin can give. This is why MOSFETs are preferred for switching power.
 
 The circuit is the one drawn above, with a flyback diode across the motor (cathode to +12V). A pin that drives nothing is said to float. This happens while the MCU starts, during reset, and when the pin is set as an input. The 10k pull-down resistor then holds the gate at 0V, so the MOSFET stays OFF.
 
@@ -317,6 +317,9 @@ Here a small base current switches a larger collector current.
 
 6. **Measure drain-source voltage**
    While the motor runs, measure the voltage from drain to source. For a 2N7000 you should read less than 0.5V at low currents. This voltage, $V_{DS(on)}$, is power lost in the MOSFET.
+
+7. **Check it**
+   Measure the motor current too, and divide: $V_{DS(on)} / I_D$ is the real on-resistance. With a 5V gate a 2N7000 should give about 5 ohm or less; a much higher value means the gate voltage is too low. The 2N7000 is rated for only 200 mA, and a small motor can take 0.5A or more for a moment when it starts or stalls. For anything larger than a very small motor, or for a 3.3V gate, use the IRLZ44N.
 </Steps>
 
 ### Circuit 3: Understanding the Pull-Down Resistor

@@ -227,6 +227,8 @@ A crystal connects between the two oscillator pins of a microcontroller, with a 
 
 The crystal datasheet gives the load capacitor values (typically 12 to 22 pF). Wrong values move the frequency slightly.
 
+Temperature moves it too. A 32.768 kHz watch crystal is most accurate near 25 C and runs slower on both sides of it, by about 0.034 ppm for each degree squared. In a cold room at 0 C that is $0.034 \times 25^2 = 21$ ppm, about 2 seconds a day. A logger that must keep time on site needs a regular time check from a network, or a temperature compensated clock chip (such as the DS3231).
+
 ### Internal RC Oscillators
 
 Most microcontrollers contain an RC oscillator (typically 8 to 16 MHz), so they can run with no crystal. It is less accurate (1 to 5% typical) but saves parts and board space.
@@ -309,7 +311,7 @@ Many audio signal generators work this way. It is difficult to build, because th
    Connect $R_A = 1k\Omega$ from pin 8 (VCC) to pin 7 (DISCHARGE). Connect $R_B = 68k\Omega$ from pin 7 to pin 6 (THRESHOLD). Jumper pin 6 to pin 2 (TRIGGER). Connect $C = 10\,nF$ from pin 2/6 to GND.
 
 5. **Connect the buzzer**
-   Connect the passive buzzer between pin 3 (OUTPUT) and GND. Add a 220 ohm resistor in series if the buzzer is very loud.
+   Connect the passive buzzer between pin 3 (OUTPUT) and GND. Add a 220 ohm resistor in series if the buzzer is very loud. A piezo buzzer takes almost no current. A magnetic buzzer is a coil of about 16 ohm: alone it would take about 300 mA from pin 3, more than the 555 should give, and its coil makes a spike at each edge. For a magnetic buzzer, keep the 220 ohm resistor and fit a diode across the buzzer, as for a relay coil.
 
 6. **Apply power**
    You hear a tone at approximately 1 kHz.
@@ -357,6 +359,8 @@ Many audio signal generators work this way. It is difficult to build, because th
 | Low-frequency blink rate (1k + 68k + 10uF) | ~1.05 Hz | ________ |
 | Monostable pulse duration (100k + 10uF) | ~1.1 seconds | ________ |
 | Supply current (astable, no load) | ~3 to 10 mA | ________ |
+
+**Check it.** With 5% resistors and a 10% capacitor, any frequency from about 910 Hz to 1230 Hz is correct, and 0.88 Hz to 1.31 Hz for the 20% electrolytic. The 555 adds about 1%. Most of the error is the capacitor, so the measurement tells you its real value: $C = 1.44 / ((R_A + 2R_B) \times f)$. A reading of 1100 Hz gives $1.44 / (137{,}000 \times 1100) = 9.6\,nF$. A frequency several times wrong means a wrong part, or $R_B$ on the wrong pins.
 
 ## Common Mistakes
 

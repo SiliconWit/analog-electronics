@@ -194,7 +194,7 @@ For 5V from 12V, the switch is on for $5 / 12 = 0.42$ of the time. A control cir
 - Input is 5V, output is 3.3V (small drop, moderate current)
 - Powering sensitive analog circuits (ADC reference, sensor amplifiers)
 - Board space is extremely limited
-- Total output current is under 500 mA
+- Total output current is under 500 mA, and the heat $(V_{in} - V_{out}) \times I_{out}$ suits the package (the SOT-223 example above overheats at 500 mA)
 - Low noise is critical
 </TabItem>
 <TabItem label="Use Switching When">
@@ -334,7 +334,7 @@ The LM1117 pinout is different from the 7805, which is Input, GND, Output from l
    Place a 10 $\mu F$ electrolytic capacitor from the input pin (pin 3) to ground, and a 100 nF ceramic capacitor across the same pins. The electrolytic supplies the slower changes of current and the ceramic the fastest ones.
 
 3. **Connect the output capacitors**
-   Place a 10 $\mu F$ electrolytic capacitor from the output pin (pin 2) to ground, and a 100 nF ceramic capacitor across the same pins. The LM1117 datasheet requires at least 10 $\mu F$ on the output. Without it the regulator can oscillate.
+   Place a 10 $\mu F$ electrolytic capacitor from the output pin (pin 2) to ground, and a 100 nF ceramic capacitor across the same pins. The LM1117 datasheet requires at least 10 $\mu F$ on the output. Without it the regulator can oscillate. The type matters too: the classic LM1117 is specified with a tantalum or electrolytic capacitor, whose small internal resistance (ESR) helps keep it stable. A 10 $\mu F$ ceramic alone has almost no ESR and can make it oscillate. Some newer 1117 parts are stable with ceramics; their datasheet says so.
 
 4. **Add the power indicator LED**
    Connect a 1k ohm resistor and red LED in series from the output to ground. This takes about 1.6 mA and shows that the regulator gives a voltage.
@@ -358,10 +358,12 @@ The LM1117 pinout is different from the 7805, which is Input, GND, Output from l
    $$P = (8.5V - 3.3V) \times 0.15A = 0.78W$$
    In a TO-220 package the LM1117 becomes warm, about $0.78 \times 50 \approx 39$ C above ambient. Measure the output, and measure again after about 30 seconds. It stays close to 3.3V.
 
+   **Check it.** Measure the output at the regulator pins and at the load resistor. A regulator changes its output by only a few millivolts from no load to 150 mA. If the load sees 0.1V less than the pins, the loss is in the wiring: a breadboard contact of 0.5 ohm costs 75 mV at 150 mA. Measure the battery under this load too, and use that value, not 8.5V, to calculate the heat.
+
    In SOT-223 at 135 C/W the same load would raise the junction about 105 C, which is past the limit. With that package, do not do this step, or use a lower input voltage.
 
 10. **Test dropout behavior**
-    Replace the 9V battery with 4xAA batteries (about 6V). The output is still 3.3V. Now try 3xAA (about 4.5V). The output is still about 3.3V, but with almost no margin, because the LM1117 needs about 1.1V between input and output. Try 2xAA (about 3V). The output falls below 3.3V, because the input is now below $V_{out} + V_{dropout}$.
+    Replace the 9V battery with 4xAA batteries (about 6V). The output is still 3.3V. Now try 3xAA (about 4.5V). The output is still about 3.3V, but with almost no margin, because the LM1117 needs about 1.1V between input and output. Try 2xAA (about 3V). The output falls below 3.3V, to roughly the input less the dropout, about 2V, because the input is now below $V_{out} + V_{dropout}$.
 </Steps>
 
 ### Verification Checklist

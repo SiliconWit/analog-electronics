@@ -67,11 +67,11 @@ The dielectric material decides how a capacitor behaves. You will meet three typ
 
 <CardGrid>
   <Card title="Ceramic Capacitors" icon="star">
-    Small, cheap, not polarized. Made from 1 pF to about 10 $\mu F$. Good for fast changes, so the 100 nF ceramic is the usual capacitor beside the supply pins of a chip.
+    Small, cheap, not polarized. Made from 1 pF to about 100 $\mu F$ (values above about 10 $\mu F$ only as surface-mount parts). Good for fast changes, so the 100 nF ceramic is the usual capacitor beside the supply pins of a chip.
   </Card>
 
   <Card title="Electrolytic Capacitors" icon="setting">
-    Polarized. Made from 1 $\mu F$ to thousands of $\mu F$. Used to store energy and to smooth a power supply. The longer lead is positive. Connected backwards, they can fail or burst.
+    Polarized. Made from 1 $\mu F$ to thousands of $\mu F$. Used to store energy and to smooth a power supply. The longer lead is positive, and a stripe on the body marks the negative lead. Connected backwards, they can fail or burst.
   </Card>
 
   <Card title="Film Capacitors" icon="document">
@@ -260,7 +260,7 @@ Feed a square wave into an RC low-pass filter:
 - If its frequency is near $f_c$, the sharp edges become rounded.
 - If its frequency is much higher than $f_c$, the output is nearly flat.
 
-A decoupling capacitor on a circuit board (PCB) works the same way. With the small resistance of the copper track it forms a low-pass filter. Fast supply noise is smoothed, and the steady supply voltage passes.
+A decoupling capacitor on a circuit board (PCB) works the same way. With the resistance and inductance of the supply wiring and the copper tracks, it forms a low-pass filter. Fast supply noise is smoothed, and the steady supply voltage passes.
 
 ## Practical Build: RC Circuit with LED Indicator
 
@@ -322,6 +322,11 @@ This circuit charges slowly enough for you to follow it on a multimeter.
 
 Your measurements will not match the predictions exactly. An electrolytic capacitor can differ from its marked value by 10 to 20%, it leaks a little, and the multimeter itself takes a small current. If your values are within 20% of the predictions, the circuit is working.
 
+**Check it.** The table also measures the capacitor. The time at which the voltage passed 3.16V is $\tau$; divide it by the resistance. A reading at 52 seconds gives $52 / 100{,}000 = 520\,\mu F$, 11% high and inside tolerance. A 20% part gives $\tau$ between about 38 and 56 seconds.
+
+- The voltage stops rising well below 5V. A 10 M ohm meter alone holds the end value at 4.95V. Lower means leakage: 5 $\mu A$ through 100k costs 0.5V. A long-stored electrolytic leaks more for its first minutes, so charge it once and repeat.
+- $\tau$ is several times wrong. A part is not the value you think; read the markings again.
+
 ## Decoupling Capacitor Demonstration
 
 <InArticleAd />
@@ -348,7 +353,7 @@ Without decoupling capacitors, supply noise can cause random resets and wrong AD
 - A reversed electrolytic capacitor can overheat, leak or burst. Check the polarity marking before you connect power.
 - A large capacitor keeps its charge after the power is removed. Before you work on the circuit, discharge it through a resistor. Do not short it with a wire: the surge of current can damage parts.
 - A capacitor rated for 10V will fail in a 12V circuit. Choose a voltage rating at least 1.5 to 2 times the highest voltage you expect.
-- Many ceramic capacitors (the X5R and Y5V types) change value with voltage and temperature. For timing circuits use film capacitors or C0G/NP0 ceramics.
+- Many ceramic capacitors (the X5R, X7R and Y5V types) change value with voltage and temperature. A small 10 $\mu F$ X5R part can lose half its capacitance at 5V. For timing circuits use film capacitors or C0G/NP0 ceramics.
 </Card>
 
 ## How This Connects to Embedded Systems
@@ -357,7 +362,7 @@ Without decoupling capacitors, supply noise can cause random resets and wrong AD
 
 <Card title="Capacitors Are Everywhere in MCU Circuits" icon="rocket">
 - Decoupling. Every chip needs a 100 nF ceramic at each VCC pin, and the board needs a 10 $\mu F$ capacitor near the power input. Place each one close to its pin with short, wide tracks. A long track has inductance, which slows the current the capacitor must deliver.
-- Debouncing. The contacts of a button bounce for 1 to 10 ms and the MCU counts each bounce as a press. An RC circuit with a longer time constant removes the bounces.
+- Debouncing. The contacts of a button bounce for 1 to 10 ms and the MCU counts each bounce as a press. An RC circuit with a time constant longer than the bounce removes the bounces: 10k and 1 $\mu F$ give 10 ms. The slow edge it makes must go into a Schmitt trigger input (one with two switching thresholds), or the pin can still switch several times as the voltage passes its threshold. Put a small resistor, about 100 ohm, between the button and the capacitor, so each press does not short the charged capacitor.
 - ADC input filtering. An RC filter before an ADC pin removes fast noise from a sensor reading. Its cutoff frequency must be below half the sampling rate.
 - Reset. An RC circuit on the reset pin holds the chip in reset for a short time at power-up, until the supply is steady.
 - Timing. The 555 timer chip uses an RC time constant to set its frequency.

@@ -396,6 +396,12 @@ This build joins a thermistor voltage divider, an op-amp buffer, a second op-amp
 | Calculated resistance (room temp) | ~10k ohm | ________ |
 | Calculated temperature | ~25C | ________ |
 
+**Check it against a known temperature.** Room temperature is only a guess, but crushed ice stirred in water is 0C to within about 0.1C, anywhere. A reading of 2.54V there gives $R_{th} = 10{,}000 \times 2.54 / (3.3 - 2.54) = 33.4k\Omega$, and the B equation gives 0.1C. Within 1C is a good result with a B of 3950 and 1% resistors.
+
+- An error that is small near 25C and grows away from it, in both directions, means the B value is wrong; use the one in your thermistor's datasheet.
+- The same error at every temperature means a fixed resistor or a supply voltage that is not what the program assumes.
+- Boiling water is a second point, but it boils below 100C at altitude, about 1C lower for each 300 m (about 94C in Nairobi).
+
 ### Connecting to a Microcontroller
 
 If you have an Arduino, STM32 Blue Pill, or any MCU with an ADC:
@@ -409,6 +415,8 @@ If you have an Arduino, STM32 Blue Pill, or any MCU with an ADC:
 6. Convert resistance to temperature using the Steinhart-Hart or B-parameter equation
 7. Print the temperature to a serial terminal
 </Steps>
+
+On a real board, feed the divider from the same 3.3V that the ADC uses as its reference, and not from a separate regulator. The supply then cancels: with a 12-bit ADC, $R_{th} = R_{fixed} \times \frac{ADC}{4096 - ADC}$, and no voltage appears in the calculation. With two separate rails, a reference only 1% above the divider supply already reads about 0.8C wrong at 0C. Before you trust a reading, also reject values that cannot be true: a count near 0 means a shorted thermistor, and a count near 4095 means a broken wire, not a very cold room.
 
 ## Noise Reduction Techniques
 
@@ -432,7 +440,7 @@ If you have an Arduino, STM32 Blue Pill, or any MCU with an ADC:
 | Averaging | Take N samples and compute the mean. Reduces random noise by $\sqrt{N}$ |
 | Median filtering | Take N samples and use the middle value. Rejects single wrong samples (spikes) |
 | Exponential moving average | $y_n = \alpha \cdot x_n + (1-\alpha) \cdot y_{n-1}$. A low-pass filter that needs one stored value |
-| Oversampling | Sample faster than needed, then average. Each 4x of oversampling adds 1 bit of effective resolution |
+| Oversampling | Sample faster than needed, then average. Each 4x of oversampling adds 1 bit of effective resolution, if the signal carries at least about 1 LSB of random noise (a perfectly steady input gives the same count every time) |
 
 Use both. Hardware filtering removes noise before the ADC, where aliases begin, and software filtering reduces the noise that remains.
 

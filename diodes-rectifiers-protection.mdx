@@ -130,6 +130,8 @@ The current always passes through two diodes, so the output is the AC peak less 
 
 $$V_{ripple} \approx \frac{I_{load}}{2f \times C}$$
 
+A 100 mA load on 50 Hz with the 470 $\mu F$ capacitor gives $0.1 / (50 \times 0.00047) = 4.3V$ of ripple with one diode, and $0.1 / (100 \times 0.00047) = 2.1V$ with the bridge. For 1V of ripple from the bridge you need $C = 0.1 / (100 \times 1) = 1000\,\mu F$. The regulator after the rectifier must still have enough input voltage at the bottom of each ripple dip.
+
 ## Zener Diode Voltage Regulation
 
 <InArticleAd />
@@ -197,7 +199,7 @@ GPIO-[Rb]-Base    (2N2222)
           GND
 ```
 
-Every inductive load switched by a transistor must have a flyback diode. The 1N4007 is common for relays and small motors. For fast, repeated switching a Schottky diode (1N5819) is better, because it turns on and off faster.
+Every inductive load switched by a transistor must have a flyback diode. The 1N4007 is common for relays and small motors. For fast, repeated switching a Schottky diode (1N5819) is better, because it turns on and off faster. One cost: the slowly dying coil current makes a relay release a few milliseconds later. Where a relay switches a large DC load and must open quickly, a Zener in series with the diode lets the current fall faster while still limiting the spike.
 
 ## ESD and Reverse Polarity Protection
 
@@ -266,7 +268,7 @@ Most beginners have no safe AC source, so this build uses the 5V DC supply and y
    Connect and disconnect the 5V supply quickly, several times. This is a rough copy of an AC input. The LED stays lit for a moment after each disconnection, because the capacitor supplies it. With a true AC source the LED would stay lit all the time.
 
 5. **Measure the output voltage**
-   With power connected, measure across the capacitor. You should read about 4.3V (5V less the 0.7V diode drop).
+   With power connected, measure across the capacitor. You should read about 4.3V (5V less the 0.7V diode drop). Measure the supply too: the difference is the forward voltage of your diode at this current, and 0.6V to 0.8V is correct. A difference near 0V means the diode is shorted or bypassed; near the full 5V means it is reversed or open.
 
 6. **Reverse the diode**
    Turn the diode round and reconnect power. The LED does not light, because the diode blocks current in this direction.
@@ -276,16 +278,16 @@ Most beginners have no safe AC source, so this build uses the 5V DC supply and y
 
 <Steps>
 1. **Build the Zener circuit**
-   Connect a 1k ohm resistor from the 5V rail to a row. Connect a 5.1V Zener diode from that row to ground, with the cathode (stripe) facing the resistor (toward 5V).
+   Connect a 220 ohm resistor from the 5V rail to a row. Connect a 5.1V Zener diode from that row to ground, with the cathode (stripe) facing the resistor (toward 5V).
 
 2. **Measure the Zener voltage**
    Place your multimeter across the Zener diode. You will read close to 5V (the supply voltage), not 5.1V. A Zener can only regulate when the input is higher than $V_Z$. With only 5V in, the Zener does not break down, almost no current flows through the resistor, and there is no regulation.
 
 3. **Increase the supply voltage**
-   If you have a 9V battery, use that instead. Now the resistor drops approximately 3.9V ($9V - 5.1V$), and the Zener maintains a stable 5.1V output. Calculate the Zener current: $I_Z = 3.9V / 1000\Omega = 3.9\,mA$.
+   If you have a 9V battery, use that instead. Now the resistor drops approximately 3.9V ($9V - 5.1V$), and the Zener maintains a stable 5.1V output. Calculate the Zener current: $I_Z = 3.9V / 220\Omega = 17.7\,mA$, inside the 5 to 20 mA range for steady regulation. The Zener then dissipates $5.1V \times 17.7\,mA = 90\,mW$, well inside a 1/2 watt rating. A 1k resistor would give only 3.9 mA, below that range, and the output would read a few tenths of a volt low.
 
 4. **Add a load**
-   Connect an LED with a 10k ohm resistor across the Zener output. The LED glows dimly and draws about $(5.1 - 1.9)/10{,}000 \approx 0.3\,\text{mA}$. The output voltage should remain close to 5.1V as long as the load current stays below what the series resistor can supply (3.9 mA here). A 220 ohm resistor would ask for about 15 mA, far more than 3.9 mA, and the output would fall to about 3V.
+   Connect an LED with a 10k ohm resistor across the Zener output. The LED glows dimly and draws about $(5.1 - 1.9)/10{,}000 \approx 0.3\,\text{mA}$. The output voltage should remain close to 5.1V as long as the load current stays below what the series resistor can supply (17.7 mA here). An LED with a 220 ohm resistor asks for about 14.5 mA and leaves only 3.2 mA for the Zener, at the edge of regulation; a larger load pulls the output down. With no load, the Zener takes all 17.7 mA, so size its power for that case.
 
 5. **Verify regulation**
    Measure the output voltage with and without the LED load. It should stay within 0.1 to 0.2V. This is voltage regulation.
@@ -300,7 +302,7 @@ For this you need a small relay and a transistor. The transistor is used here as
    Connect the relay coil between 5V and the collector of a 2N2222 NPN transistor. Connect the emitter to ground. Connect a 1k resistor from a 3.3V or 5V signal (in place of an MCU pin) to the base.
 
 2. **Without flyback diode**
-   Switch the base signal on and off. An oscilloscope on the collector shows a large positive spike, tens of volts above the 5V supply, each time the relay turns off. This spike can pass the voltage rating of the transistor and damage it.
+   Switch the base signal on and off. An oscilloscope on the collector shows a large positive spike, tens of volts above the 5V supply, each time the relay turns off. This spike can pass the voltage rating of the transistor (40V for a 2N2222) and damage it, so switch only a few times, and skip this step if you have no oscilloscope to watch it.
 
 3. **Add the flyback diode**
    Place a 1N4007 diode across the relay coil, with the cathode on the +5V side and the anode on the collector side. While the relay is on, the diode is reverse biased and carries no current. When the relay switches off, the spike forward biases the diode, and the coil current flows through it.
