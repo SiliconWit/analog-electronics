@@ -279,7 +279,7 @@ The buffered signal goes to op-amp B, a non-inverting amplifier. A potentiometer
    Connect pin 1 (buffer output) to pin 5 (non-inverting input of op-amp B). Connect a 10k resistor ($R_1$) from pin 6 (inverting input B) to ground. Connect a 10k potentiometer ($R_f$) from pin 6 to pin 7 (output B).
 
 5. **Set the gain**
-   With the potentiometer at minimum resistance (~0 ohm), gain is about 1. At maximum (10k), gain is $1 + 10k/10k = 2$. For higher gain, replace $R_1$ with a smaller value. With $R_1 = 4.7k$ and $R_f$ (pot) at 10k, gain is $1 + 10k/4.7k \approx 3.1$.
+   With the potentiometer at minimum resistance (~0 ohm), gain is about 1. At maximum (10k), gain is $1 + 10k/10k = 2$. For higher gain, replace $R_1$ with a smaller value. With $R_1 = 4.7k$ and $R_f$ (pot) at 10k, gain is $1 + 10k/4.7k \approx 3.1$. Check before you raise it: at room temperature this divider gives about 2.5 V, so any gain above about 1.3 asks for more than 3.3 V, and an LM358 on 5 V cannot give more than about 3.5 V. A gain of 3.1 suits only a sensor whose voltage stays small.
 
 6. **Measure the output**
    Measure the voltage at pin 7 (amplifier output) with your multimeter. Warm the thermistor between your fingers. The voltage falls as the thermistor warms.
