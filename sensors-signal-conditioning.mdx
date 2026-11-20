@@ -459,7 +459,7 @@ Use both. Hardware filtering removes noise before the ADC, where aliases begin, 
 </Card>
 
 :::tip[Instrument it]
-Conditioning matters most where monitoring is most useful: a thermocouple on a motor some metres from the controller, a strain gauge on a frame that vibrates, a sensor at the far side of a noisy factory. Amplify and filter close to the sensor. Over a long cable, send the reading as a 4-20 mA current loop (a current between 4 and 20 mA that represents the value) and not as a small voltage, because noise on the cable changes a voltage far more than a current. A clean signal into an [MCU](/education/sensor-actuator-interfacing-stm32/) gives [alerts that people can trust](https://siliconwit.io). A noisy one gives false alarms, and people stop reading them.
+Conditioning matters most where monitoring is most useful: a thermocouple on a motor some metres from the controller, a strain gauge on a frame that vibrates, a sensor at the far side of a noisy factory. Amplify and filter close to the sensor. Over a long cable, send the reading as a 4-20 mA current loop (a current between 4 and 20 mA that represents the value) and not as a small voltage, because noise on the cable changes a voltage far more than a current. A clean signal into an [MCU](/education/sensor-actuator-interfacing-stm32/) gives alerts that people can trust. A noisy one gives false alarms, and people stop reading them.
 :::
 
 ## How This Connects to Embedded Systems

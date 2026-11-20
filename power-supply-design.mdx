@@ -400,7 +400,7 @@ If you have a 7805, build the same circuit (with its own pinout: Input, GND, Out
 </Card>
 
 :::tip[Instrument it]
-A supply that looks good at switch-on can sag or overheat under a real load, and only a measurement shows it. An INA219 or INA226 reports the voltage and current of the rail over I2C, and an NTC thermistor on the regulator tab reports its temperature. Let the firmware of the [MCU](/education/sensor-actuator-interfacing-stm32/) switch off a load when the rail falls, because that action must be fast and must work with no network. Send the logged values to [siliconwit.io](https://siliconwit.io) to see the trend and to receive an alert before the fault returns.
+A supply that looks good at switch-on can sag or overheat under a real load, and only a measurement shows it. An INA219 or INA226 reports the voltage and current of the rail over I2C, and an NTC thermistor on the regulator tab reports its temperature. Let the firmware of the [MCU](/education/sensor-actuator-interfacing-stm32/) switch off a load when the rail falls, because that action must be fast and must work with no network. Send the logged values over MQTT to a broker you run, or to [siliconwit.io](https://siliconwit.io), our monitoring service, to see the trend and receive an alert before the fault returns; it works with any MQTT client.
 :::
 
 ## How This Connects to Embedded Systems and PCB Design

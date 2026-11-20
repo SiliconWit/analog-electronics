@@ -360,7 +360,7 @@ The highest LM358 output, about $V_{CC} - 1.5V = 3.5V$, suits this build, becaus
 </Card>
 
 :::tip[Instrument it]
-The differential and instrumentation amplifiers described in this lesson are what you put ahead of a bridge sensor: a load cell, a strain gauge, or an RTD whose millivolt output would otherwise be lost in noise. Feed an instrumentation amplifier from a load cell and the amplified signal suits an [ESP32 or STM32](/education/sensor-actuator-interfacing-stm32/) ADC (or an external ADS1115 for more bits). From there the calibrated weight or strain can [feed a live readout on siliconwit.io](https://siliconwit.io).
+The differential and instrumentation amplifiers described in this lesson are what you put ahead of a bridge sensor: a load cell, a strain gauge, or an RTD whose millivolt output would otherwise be lost in noise. Feed an instrumentation amplifier from a load cell and the amplified signal suits an [ESP32 or STM32](/education/sensor-actuator-interfacing-stm32/) ADC (or an external ADS1115 for more bits). From there the calibrated weight or strain can go to a local display, or over MQTT to [a broker you run](/education/iot-systems/mqtt-broker-setup-secure-connection/).
 :::
 
 ## How This Connects to Embedded Systems
