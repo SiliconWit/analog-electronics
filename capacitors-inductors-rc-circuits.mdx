@@ -368,6 +368,216 @@ Without decoupling capacitors, supply noise can cause random resets and wrong AD
 - Timing. The 555 timer chip uses an RC time constant to set its frequency.
 </Card>
 
+## Engineering problems
+
+<InArticleAd />
+
+The problems are the RC and RL circuits of a monitoring node: a filter at an ADC pin, a valve coil, a capacitor that keeps the MCU alive for one last write, and a door contact. Problem 1 can be checked on the [sensor signal bench](/learn/simulators/sensor-signal/) and Problem 2 on the [PWM drive bench](/learn/simulators/pwm-drive/).
+
+### Problem 1: An RC filter at the ADC pin
+
+A temperature probe sits on a 5 m cable beside a pump motor. The cable picks up mains hum of 150 mV peak at 50 Hz. A first try puts 10 kΩ and 1 µF at the ADC pin.
+
+```text
+  sensor on a 5 m cable
+  beside a motor  ----------[R1]-----+------> ADC pin
+                           10 kΩ     |
+                                   [C1]  1 µF
+                                     |
+                                    GND
+```
+
+**Given:**
+- $R = 10$ kΩ, $C = 1$ µF
+- Hum on the cable: 150 mV peak at 50 Hz
+- ADC: 12 bits, 3.3 V reference, so one step is 0.806 mV
+
+**Find:** the time constant, the cutoff frequency, the hum left after the filter, and the time the filter takes to follow a step to within 1 percent.
+
+<details>
+<summary>**Solution**</summary>
+
+<Steps>
+
+1. **Time constant.**
+
+   $$\tau = RC = 10{,}000 \times 1 \times 10^{-6} = 10\ \text{ms}$$ ✅
+
+2. **Cutoff frequency.**
+
+   $$f_c = \frac{1}{2\pi RC} = \frac{1}{2\pi \times 0.01} = 15.9\ \text{Hz}$$ ✅
+
+3. **Hum left.** The low-pass ratio at 50 Hz:
+
+   $$\frac{1}{\sqrt{1 + (50/15.9)^2}} = 0.303, \qquad 150 \times 0.303 = 45.5\ \text{mV}$$ ✅
+
+4. **Time to follow a step.** Within 1 percent means $e^{-t/\tau} = 0.01$, so $t = \tau \ln 100 = 4.6\tau$:
+
+   $$t = 4.6 \times 10 = 46\ \text{ms}$$ ✅
+
+5. **Answer and check.** <span data-check="10" data-unit="ms" data-label="Time constant" /> <span data-check="15.9" data-unit="Hz" data-label="Cutoff frequency" /> <span data-check="45.5" data-unit="mV" data-label="Hum left" /> <span data-check="46" data-unit="ms" data-label="Time to follow a step" /> The filter is fast, but 45.5 mV is $45.5/0.806 = 56$ ADC steps of hum: not enough filtering for a slow temperature. On the [sensor signal bench](/learn/simulators/sensor-signal/), start from "Probe on a long cable beside a motor", set R to 10 kΩ and C to 1 µF: "Hum left after the filter" reads 45.5 mV and "Follows a step in" reads 46 ms. Then try 100 kΩ and see the hum fall ten times. ✅
+
+</Steps>
+
+</details>
+
+### Problem 2: The current in a valve coil
+
+A 24 V solenoid valve on an irrigation line is switched by a MOSFET. Its coil has 12 Ω of resistance and 60 mH of inductance. A flyback diode is fitted across the coil.
+
+```text
+   +24 V
+     |
+     +-----------+
+     |           |
+  [COIL]       [D1]  flyback diode,
+     |           |   stripe at the top
+     +-----------+
+     |
+   [Q1]  MOSFET, switched by the MCU
+     |
+    GND
+
+  valve coil: 12 Ω, 60 mH
+```
+
+**Given:**
+- Supply: 24 V; coil: $R = 12\ \Omega$, $L = 60$ mH
+- Without the diode, the MOSFET would stop the current in about 1 µs
+
+**Find:** the final coil current, the time constant, the time to reach 95 percent of the final current, the energy stored in the coil, and the voltage the coil would make without the diode.
+
+<details>
+<summary>**Solution**</summary>
+
+<Steps>
+
+1. **Final current.** At the end only the resistance limits it.
+
+   $$I = \frac{24}{12} = 2\ \text{A}$$ ✅
+
+2. **Time constant.**
+
+   $$\tau = \frac{L}{R} = \frac{0.060}{12} = 5\ \text{ms}$$ ✅
+
+3. **Time to 95 percent.** The current rises like a charging capacitor, and 95 percent is reached after $3\tau$:
+
+   $$t = 3 \times 5 = 15\ \text{ms}$$ ✅
+
+4. **Energy stored.**
+
+   $$E = \tfrac{1}{2} L I^2 = 0.5 \times 0.060 \times 2^2 = 0.12\ \text{J}$$ ✅
+
+5. **Voltage without the diode.**
+
+   $$V = L\frac{dI}{dt} = 0.060 \times \frac{2}{1 \times 10^{-6}} = 120{,}000\ \text{V}$$ ✅
+
+6. **Answer and check.** <span data-check="2" data-unit="A" data-label="Final current" /> <span data-check="5" data-unit="ms" data-label="Time constant" /> <span data-check="15" data-unit="ms" data-label="Time to 95 percent" /> <span data-check="0.12" data-unit="J" data-label="Energy in the coil" /> <span data-check="120000" data-unit="V" data-label="Voltage without the diode" /> The 120 kV never appears: the MOSFET breaks down at its own rating (60 V or so) and takes the 0.12 J, again at every switch-off. With the diode the coil current circulates and dies away with the same 5 ms time constant, and the drain sees only 24.7 V. On the [PWM drive bench](/learn/simulators/pwm-drive/), choose "Valve held open at reduced current": the load time constant shows 5 ms. ✅
+
+</Steps>
+
+</details>
+
+### Problem 3: A capacitor for the last write
+
+A data logger must save its last readings to flash when the supply is lost. The flash write takes 15 ms. A Schottky diode stops the capacitor from feeding the rest of the board, so the capacitor feeds only the MCU. The MCU stops at its brown-out level of 2.7 V.
+
+```text
+  3.6 V supply ---[D1]---+--------------> MCU VDD, 20 mA
+                Schottky |
+                       [C1]  hold-up
+                         |
+                        GND
+
+  supply lost: C1 alone feeds the MCU
+  from 3.3 V down to 2.7 V (brown-out)
+```
+
+**Given:**
+- MCU current during the write: 20 mA (take it as constant)
+- Capacitor voltage at the moment of loss: 3.3 V; brown-out: 2.7 V
+- Write time: 15 ms
+- Electrolytic capacitors: 470 µF or 680 µF, tolerance minus 20 percent
+
+**Find:** the least capacitance, the value you choose, and the hold-up time with that value at its nominal size.
+
+<details>
+<summary>**Solution**</summary>
+
+<Steps>
+
+1. **Charge used.** A constant current for a time takes the charge $Q = It$.
+
+   $$Q = 0.020 \times 0.015 = 300\ \mu\text{C}$$ ✅
+
+2. **Least capacitance.** From $Q = C\,\Delta V$ with $\Delta V = 3.3 - 2.7 = 0.6$ V:
+
+   $$C = \frac{300 \times 10^{-6}}{0.6} = 500\ \mu\text{F}$$ ✅
+
+3. **Choose a value.** With minus 20 percent, 470 µF may be only 376 µF, too small. 680 µF is at least 544 µF, enough. ✅
+
+4. **Hold-up time with 680 µF.**
+
+   $$t = \frac{C\,\Delta V}{I} = \frac{680 \times 10^{-6} \times 0.6}{0.020} = 20.4\ \text{ms}$$ ✅
+
+5. **Answer and check.** <span data-check="500" data-unit="µF" data-label="Least capacitance" /> <span data-check="680" data-unit="µF" data-label="Chosen capacitor" /> <span data-check="20.4" data-unit="ms" data-label="Hold-up time" /> Even at its lowest, 544 µF gives 16.3 ms, more than the 15 ms write. The firmware must start the write at once: an input that watches the supply before the diode gives the warning. ✅
+
+</Steps>
+
+</details>
+
+### Problem 4: Debouncing a door contact
+
+A cold room monitor counts door openings. The door contact closes to ground through 100 Ω. While it closes, it bounces open again for up to 2 ms at a time. The input has a Schmitt trigger whose rising threshold is 2.0 V on a 3.3 V supply.
+
+```text
+       3.3 V
+         |
+       [R1]  47 kΩ pull-up
+         |
+         +-------------------+-----------> Schmitt input
+         |                   |
+       [R2]  100 Ω         [C1]  100 nF
+         |                   |
+       [SW1] door contact   GND
+         |
+        GND
+```
+
+**Given:**
+- Pull-up: 47 kΩ to 3.3 V; capacitor: 100 nF; series resistor: 100 Ω
+- Rising threshold: 2.0 V
+- Longest bounce: 2 ms open
+
+**Find:** the time constant while the contact is open, the time for the input to rise from 0 V to the threshold, the time constant while the contact is closed (ignore the pull-up), and the peak current through the contact.
+
+<details>
+<summary>**Solution**</summary>
+
+<Steps>
+
+1. **Time constant, contact open.** C charges through the pull-up.
+
+   $$\tau = 47{,}000 \times 100 \times 10^{-9} = 4.7\ \text{ms}$$ ✅
+
+2. **Time to the threshold.** From $V = 3.3(1 - e^{-t/\tau}) = 2.0$:
+
+   $$t = \tau \ln\frac{3.3}{3.3 - 2.0} = 4.7 \times 0.932 = 4.38\ \text{ms}$$ ✅
+
+3. **Time constant, contact closed.** C empties through the 100 Ω.
+
+   $$\tau = 100 \times 100 \times 10^{-9} = 10\ \mu\text{s}$$ ✅
+
+4. **Peak contact current.** At the moment of closing, the full 3.3 V of the capacitor is across 100 Ω.
+
+   $$I = \frac{3.3}{100} = 33\ \text{mA}$$ ✅
+
+5. **Answer and check.** <span data-check="4.7" data-unit="ms" data-label="Time constant, open" /> <span data-check="4.38" data-unit="ms" data-label="Time to the threshold" /> <span data-check="10" data-unit="µs" data-label="Time constant, closed" /> <span data-check="33" data-unit="mA" data-label="Peak contact current" /> A 2 ms bounce lets the input rise only to $3.3(1 - e^{-2/4.7}) = 1.14$ V, below 2.0 V, so the bounce is not counted. Each new closing empties the capacitor in about 50 µs. When the door finally opens, the MCU sees it 4.4 ms later, which does not matter for a door. ✅
+
+</Steps>
+
+</details>
+
 ## Summary
 
 <InArticleAd />
