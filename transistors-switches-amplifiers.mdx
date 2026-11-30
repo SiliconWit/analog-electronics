@@ -375,6 +375,228 @@ This matters most while the MCU starts, before your firmware sets the pin as an 
 - Fast PWM. The gate capacitance limits how fast a MOSFET can switch. For fast PWM you may need a gate driver chip, which gives more current than a GPIO pin.
 </Card>
 
+## Engineering problems
+
+<InArticleAd />
+
+The problems drive the loads of a monitoring device from a microcontroller pin: a relay, a valve, a fan and an LED strip. Problems 2 and 3 can be checked on the [PWM drive bench](/learn/simulators/pwm-drive/), which uses the same coil, motor and MOSFET (0.05 Ω when on).
+
+### Problem 1: A relay driven by a BJT
+
+A 3.3 V MCU pin switches a 12 V relay that starts a pump. The relay coil has 400 Ω. The BC547 datasheet gives a least current gain of 110. Overdrive the base five times.
+
+```text
+                   +12 V
+                     |
+                     +-------------------+
+                     |                   |
+                  [RELAY]  coil 400 Ω  [D1]  1N4148
+                     |                   |
+                     +-------------------+
+                     |
+  GPIO ---[RB]------[Q1]  BC547
+                     |
+                    GND
+```
+
+**Given:**
+- Coil: 12 V, 400 Ω
+- BC547: least $\beta = 110$, $V_{BE} = 0.7$ V, $V_{CE(sat)} = 0.2$ V
+- Pin: 3.3 V; base current: 5 times the least value; resistors: E12 values
+
+**Find:** the coil current, the least base current, the exact base resistor, and the base current with the E12 resistor you choose.
+
+<details>
+<summary>**Solution**</summary>
+
+<Steps>
+
+1. **Coil current.** With the transistor saturated the coil has $12 - 0.2 = 11.8$ V; using the full 12 V is close enough.
+
+   $$I_C = \frac{12}{400} = 30\ \text{mA}$$ ✅
+
+2. **Least base current.**
+
+   $$I_{B,min} = \frac{I_C}{\beta} = \frac{30}{110} = 0.273\ \text{mA}$$ ✅
+
+3. **Exact base resistor.** Five times the least base current is 1.36 mA.
+
+   $$R_B = \frac{3.3 - 0.7}{1.36 \times 10^{-3}} = 1907\ \Omega$$ ✅
+
+4. **Choose a value.** A larger resistor would give less than five times overdrive, so take the E12 value below: 1.8 kΩ.
+
+   $$I_B = \frac{2.6}{1800} = 1.44\ \text{mA}$$ ✅
+
+5. **Answer and check.** <span data-check="30" data-unit="mA" data-label="Coil current" /> <span data-check="0.273" data-unit="mA" data-label="Least base current" /> <span data-check="1907" data-unit="Ω" data-label="Exact base resistor" /> <span data-check="1.44" data-unit="mA" data-label="Base current with 1.8 kΩ" /> The overdrive is $1.44/0.273 = 5.3$ times, and the pin gives 1.44 mA, far below its limit. A 1N4148 (200 mA) is enough as the flyback diode for a 30 mA coil. ✅
+
+</Steps>
+
+</details>
+
+### Problem 2: Holding a valve open with PWM
+
+The 24 V valve coil (12 Ω, 60 mH) needs its full current only to pull in. Then the MCU holds it open at 40 percent duty and 4 kHz, through a gate driver. The MOSFET has 0.05 Ω when on, and each edge takes 50 ns.
+
+```text
+                   +24 V
+                     |
+                     +-------------------+
+                     |                   |
+                  [COIL]  12 Ω, 60 mH  [D1]
+                     |                   |
+                     +-------------------+
+                     |
+  PWM pin ---[U1]---[Q1]  MOSFET, 0.05 Ω
+         gate driver |
+                    GND
+```
+
+**Given:**
+- Supply 24 V; coil 12 Ω, 60 mH, so $\tau = 5$ ms
+- PWM: 4 kHz, 40 percent duty; edges: 50 ns
+- MOSFET: 0.05 Ω when on
+
+**Find:** the average coil current while holding, the heat in the coil at full current and while holding, the ripple of the current, and the heat in the MOSFET while holding.
+
+<details>
+<summary>**Solution**</summary>
+
+<Steps>
+
+1. **Average current.** With a flyback diode the average current is the duty times the full current.
+
+   $$I_{avg} = 0.40 \times \frac{24}{12} = 0.80\ \text{A}$$ ✅
+
+2. **Heat in the coil.** The ripple is small, so the coil current is about steady.
+
+   $$P_{full} = 2^2 \times 12 = 48\ \text{W}, \qquad P_{hold} = 0.80^2 \times 12 = 7.68\ \text{W}$$ ✅
+
+3. **Ripple.** While the MOSFET is off ($0.6 \times 250 = 150$ µs), the current decays through the diode with $\tau = 5$ ms. The peak is 0.812 A:
+
+   $$\Delta I = 0.812 \times (1 - e^{-0.15/5}) = 0.024\ \text{A}$$ ✅
+
+4. **Heat in the MOSFET.** Conduction: $0.4 \times 0.80^2 \times 0.05 = 12.8$ mW. Switching: half the voltage times the current, for both edges, $f$ times a second:
+
+   $$P_{sw} = 0.5 \times 24 \times (0.788 + 0.812) \times 50 \times 10^{-9} \times 4000 = 3.84\ \text{mW}$$ ✅
+
+5. **Answer and check.** <span data-check="0.80" data-unit="A" data-label="Average holding current" /> <span data-check="48" data-unit="W" data-label="Coil heat at full current" /> <span data-check="7.68" data-unit="W" data-label="Coil heat while holding" /> <span data-check="24" data-unit="mA" data-label="Ripple" /> <span data-check="16.6" data-unit="mW" data-label="MOSFET heat" /> Holding at 40 percent cuts the coil heat by more than six times, so the coil runs cool all day. On the [PWM drive bench](/learn/simulators/pwm-drive/), choose "Valve held open at reduced current": the average 0.80 A, the ripple 24 mA and the MOSFET heat 16.6 mW appear in the readouts. The bench also says you can hear 4 kHz; 20 kHz would make the valve silent at a small cost in switching heat. ✅
+
+</Steps>
+
+</details>
+
+### Problem 3: A quiet fan, and the cost of a weak gate drive
+
+A cooling fan in an enclosure (12 V, 2 Ω, 2 mH) runs at 60 percent duty. At 490 Hz it whines, so the PWM is moved to 20 kHz. The MOSFET gate is still driven straight from the pin, which gives edges of 2 µs. The timer clock is 16 MHz.
+
+```text
+                   +12 V
+                     |
+                     +-------------------+
+                     |                   |
+                  [MOTOR]  2 Ω, 2 mH   [D1]
+                     |                   |
+                     +-------------------+
+                     |
+  PWM pin ----------[Q1]  MOSFET, 0.05 Ω
+  2 µs edges         |
+                    GND
+```
+
+**Given:**
+- Supply 12 V; motor 2 Ω, 2 mH, so $\tau = 1$ ms; duty 60 percent
+- New frequency: 20 kHz; MOSFET: 0.05 Ω when on
+- Edges: 2 µs from the pin, 50 ns with a gate driver
+- Timer clock: 16 MHz
+
+**Find:** the current ripple at 20 kHz, the conduction heat, the switching heat with pin edges and with a gate driver, and the number of duty steps at 20 kHz.
+
+<details>
+<summary>**Solution**</summary>
+
+<Steps>
+
+1. **Ripple.** $\tau = 1$ ms is 20 times the 50 µs period, so the current is almost a straight ramp:
+
+   $$\Delta I \approx \frac{V D (1 - D)}{L f} = \frac{12 \times 0.6 \times 0.4}{0.002 \times 20{,}000} = 0.072\ \text{A}$$ ✅
+
+2. **Conduction heat.** The average current is $0.6 \times 12 / 2 = 3.6$ A, and the MOSFET carries it 60 percent of the time.
+
+   $$P_{cond} = 0.6 \times 3.6^2 \times 0.05 = 0.389\ \text{W}$$ ✅
+
+3. **Switching heat with pin edges.** The current at the edges is 3.56 A and 3.64 A.
+
+   $$P_{sw} = 0.5 \times 12 \times (3.564 + 3.636) \times 2 \times 10^{-6} \times 20{,}000 = 1.73\ \text{W}$$ ✅
+
+4. **Switching heat with a gate driver.** The edges are 40 times shorter:
+
+   $$P_{sw} = 1.728 \times \frac{50}{2000} = 0.043\ \text{W}$$ ✅
+
+5. **Duty steps.**
+
+   $$\frac{16 \times 10^6}{20{,}000} = 800$$ ✅
+
+6. **Answer and check.** <span data-check="0.072" data-unit="A" data-label="Ripple at 20 kHz" /> <span data-check="0.389" data-unit="W" data-label="Conduction heat" /> <span data-check="1.73" data-unit="W" data-label="Switching heat, pin edges" /> <span data-check="0.043" data-unit="W" data-label="Switching heat, gate driver" /> <span data-check="800" data-unit="steps" data-label="Duty steps" data-tol="1" /> Quiet costs 1.7 W in the MOSFET when the pin drives the gate, four times the conduction heat. A gate driver brings the total back to about 0.43 W. On the [PWM drive bench](/learn/simulators/pwm-drive/), start from "Fan motor at the Arduino default", set the frequency to 20 kHz: the heat reads 2.12 W. Change the gate drive to the gate driver: 0.43 W. ✅
+
+</Steps>
+
+</details>
+
+### Problem 4: An LED strip on a 3.3 V pin
+
+A 12 V LED strip that lights an instrument cabinet takes 2 A. An IRLZ44N switches it, with a 220 Ω gate resistor and a 10 kΩ pull-down. At 3.3 V on the gate take $R_{DS(on)} = 0.04\ \Omega$. In a TO-220 package with no heat sink, the IRLZ44N rises 62 °C for each watt. The gate capacitance is about 1.7 nF.
+
+```text
+                   +12 V
+                     |
+                  [STRIP]  LED strip, 2 A
+                     |
+  GPIO ---[RG]---+--[Q1]  IRLZ44N
+          220 Ω  |   |
+                 |  GND
+               [RPD]  10 kΩ
+                 |
+                GND
+```
+
+**Given:**
+- Load: 12 V, 2 A; $R_{DS(on)} = 0.04\ \Omega$; 62 °C/W to the air
+- Gate resistor 220 Ω; pull-down 10 kΩ; gate capacitance 1.7 nF
+- Pin: 3.3 V
+
+**Find:** the heat in the MOSFET, its temperature rise, the peak pin current at each edge, the steady pin current through the pull-down, and the time constant of the gate.
+
+<details>
+<summary>**Solution**</summary>
+
+<Steps>
+
+1. **Heat in the MOSFET.**
+
+   $$P = I^2 R_{DS(on)} = 2^2 \times 0.04 = 0.16\ \text{W}$$ ✅
+
+2. **Temperature rise.**
+
+   $$\Delta T = 0.16 \times 62 = 9.9\ ^\circ\text{C}$$ ✅
+
+3. **Peak pin current.** At the edge the gate is still at 0 V, so the whole 3.3 V is across 220 Ω.
+
+   $$I_{pk} = \frac{3.3}{220} = 15\ \text{mA}$$ ✅
+
+4. **Steady pin current.** The pull-down has 3.3 V across it while the pin is HIGH.
+
+   $$I = \frac{3.3}{10{,}000} = 0.33\ \text{mA}$$ ✅
+
+5. **Gate time constant.**
+
+   $$\tau = 220 \times 1.7 \times 10^{-9} = 0.374\ \mu\text{s}$$ ✅
+
+6. **Answer and check.** <span data-check="0.16" data-unit="W" data-label="Heat in the MOSFET" /> <span data-check="9.9" data-unit="°C" data-label="Temperature rise" /> <span data-check="15" data-unit="mA" data-label="Peak pin current" /> <span data-check="0.33" data-unit="mA" data-label="Steady pin current" /> <span data-check="0.374" data-unit="µs" data-label="Gate time constant" /> No heat sink is needed. The 15 mA peak lasts well under a microsecond, so the pin is safe. The gate edge of about $3\tau = 1.1$ µs is fine for PWM of a few kHz; at 20 kHz it would heat the MOSFET as in Problem 3. A 2N7000 is not a choice here: its continuous rating is 0.2 A. ✅
+
+</Steps>
+
+</details>
+
 ## Summary
 
 <InArticleAd />
