@@ -375,6 +375,223 @@ The differential and instrumentation amplifiers described in this lesson are wha
 - Current sensing. A small resistor in series with a load (a shunt) gives a voltage in proportion to the current. A differential amplifier reads it.
 </Card>
 
+## Engineering problems
+
+<InArticleAd />
+
+The problems put op-amps between real sensors and an ADC: a thermocouple on an oven, a cold room alarm, a battery on a solar site and a pump current. The ADC is 12 bits on 3.3 V, so one step is 0.806 mV. Resistors are chosen from the E12 or E24 values.
+
+### Problem 1: Amplifying a thermocouple
+
+A type K thermocouple on a drying oven gives about 41 µV for each °C between its hot end and the cold end at the board (the cold end is measured by a separate sensor). The oven runs from 0 °C to 400 °C above the board. A non-inverting amplifier must turn the full range into 3.0 V.
+
+```text
+  thermocouple     IN+   +-----------+
+  0 to 16.4 mV --------->|           |
+                         |  op-amp   |
+                   IN-   |    U1     |-----+------> ADC pin
+               +-------->|           |     |
+               |         +-----------+     |
+               |                           |
+               +-----------[Rf]------------+
+               |
+             [R1]  1 kΩ
+               |
+              GND
+```
+
+**Given:**
+- Thermocouple: 41 µV/°C, 0 °C to 400 °C
+- Output at 400 °C: about 3.0 V; $R_1 = 1$ kΩ; $R_f$ from E24
+- Offset voltage: LM358 about 2 mV; a zero-drift op-amp about 10 µV
+- Gain-bandwidth product of the LM358: 1 MHz
+
+**Find:** the thermocouple voltage at 400 °C, the gain needed, the output with the E24 resistor you choose, and the temperature error that each offset voltage makes.
+
+<details>
+<summary>**Solution**</summary>
+
+<Steps>
+
+1. **Voltage at 400 °C.**
+
+   $$V = 400 \times 41\ \mu\text{V} = 16.4\ \text{mV}$$ ✅
+
+2. **Gain needed.**
+
+   $$G = \frac{3.0}{0.0164} = 182.9$$ ✅
+
+3. **Choose $R_f$.** $G = 1 + R_f/R_1$, so $R_f = 181.9$ kΩ. The E24 value 180 kΩ gives $G = 181$:
+
+   $$V_{out} = 181 \times 16.4\ \text{mV} = 2.97\ \text{V}$$ ✅
+
+4. **Error from the offset.** The offset is amplified like the signal, so it looks like a temperature of offset divided by 41 µV/°C:
+
+   $$\frac{2\ \text{mV}}{41\ \mu\text{V/°C}} = 48.8\ ^\circ\text{C}, \qquad \frac{10\ \mu\text{V}}{41\ \mu\text{V/°C}} = 0.24\ ^\circ\text{C}$$ ✅
+
+5. **Answer and check.** <span data-check="16.4" data-unit="mV" data-label="Voltage at 400 °C" /> <span data-check="182.9" data-unit="" data-label="Gain needed" /> <span data-check="2.97" data-unit="V" data-label="Output at 400 °C" /> <span data-check="48.8" data-unit="°C" data-label="Error from 2 mV offset" /> <span data-check="0.24" data-unit="°C" data-label="Error from 10 µV offset" /> The LM358 is not usable here: its offset alone is a 49 °C error. Use a zero-drift, rail-to-rail op-amp on the 3.3 V supply (2.97 V is above the 1.8 V an LM358 can give on 3.3 V). The bandwidth at gain 181 is $1\ \text{MHz}/181 = 5.5$ kHz, far more than an oven needs. One ADC step is $0.806/(181 \times 0.041) = 0.11$ °C. ✅
+
+</Steps>
+
+</details>
+
+### Problem 2: A comparator alarm for a cold room
+
+A cold room must stay below 8 °C. A comparator raises an alarm line to the MCU when the room passes 8 °C. The sensor is a 10 kΩ NTC thermistor (B = 3950) under a 10 kΩ resistor. A second divider sets the reference.
+
+```text
+     3.3 V                     3.3 V
+       |                         |
+     [R1]  10 kΩ               [R3]  10 kΩ
+       |                         |
+       +-----> to V+, Vref       +-----> to V-, Vsensor
+       |                         |
+     [R2]  ?                   [NTC]  10 kΩ at 25 °C
+       |                         |
+      GND                       GND
+
+  comparator U1: OUT is HIGH (alarm) when V+ is above V-
+```
+
+**Given:**
+- Thermistor: 10 kΩ at 25 °C, B = 3950; $R_3 = 10$ kΩ; supply 3.3 V
+- Reference divider: $R_1 = 10$ kΩ, $R_2$ from E24
+- Alarm at 8 °C
+
+**Find:** the thermistor resistance at 8 °C, the sensor voltage at 8 °C, the exact $R_2$, and the alarm temperature with the E24 value you choose.
+
+<details>
+<summary>**Solution**</summary>
+
+<Steps>
+
+1. **Thermistor at 8 °C.** With $T = 281.15$ K:
+
+   $$R = 10{,}000 \times e^{3950\,(1/281.15 - 1/298.15)} = 22.28\ \text{k}\Omega$$ ✅
+
+2. **Sensor voltage at 8 °C.**
+
+   $$V_s = 3.3 \times \frac{22.28}{10 + 22.28} = 2.278\ \text{V}$$ ✅
+
+3. **Exact $R_2$.** The reference divider has the same top resistor, so it gives the same voltage when $R_2$ equals the thermistor at 8 °C: $R_2 = 22.28$ kΩ. ✅
+
+4. **Choose a value.** The E24 value 22 kΩ gives $V_{ref} = 3.3 \times 22/32 = 2.269$ V. The thermistor gives this voltage at 22.0 kΩ, which is:
+
+   $$T = \left(\frac{1}{298.15} + \frac{\ln(22.0/10)}{3950}\right)^{-1} - 273.15 = 8.25\ ^\circ\text{C}$$ ✅
+
+5. **Answer and check.** <span data-check="22.28" data-unit="kΩ" data-label="Thermistor at 8 °C" /> <span data-check="2.278" data-unit="V" data-label="Sensor voltage at 8 °C" /> <span data-check="22.28" data-unit="kΩ" data-label="Exact R2" /> <span data-check="8.25" data-unit="°C" data-label="Alarm temperature with 22 kΩ" data-tol="0.1" /> When the room warms, the thermistor falls and $V_s$ falls below $V_{ref}$; then V+ is above V- and the output goes HIGH. A quarter of a degree from the E24 step is acceptable for a cold room. Both dividers move together if the 3.3 V changes, so the alarm point does not depend on the supply. ✅
+
+</Steps>
+
+</details>
+
+### Problem 3: A battery divider that takes almost nothing
+
+A solar site logs a 12 V lead-acid battery, which reaches 14.4 V while charging. To take very little current, the divider is 1 MΩ over 270 kΩ. The STM32 ADC wants a source of 50 kΩ or less. A 100 nF capacitor at the ADC pin supplies the small charge each sample needs; the ADC sampling capacitor is about 8 pF.
+
+```text
+  battery, up to 14.4 V
+       |
+     [R1]  1 MΩ
+       |
+       +--------------+-------> ADC pin
+       |              |
+     [R2]  270 kΩ   [C1]  100 nF
+       |              |
+      GND            GND
+```
+
+**Given:**
+- Battery: up to 14.4 V; $R_1 = 1$ MΩ, $R_2 = 270$ kΩ
+- ADC source limit: 50 kΩ; sampling capacitor 8 pF; $C_1 = 100$ nF
+
+**Find:** the ADC voltage at 14.4 V, the divider current, the source resistance the ADC sees without $C_1$, the time constant with $C_1$, and the worst voltage dip from one sample.
+
+<details>
+<summary>**Solution**</summary>
+
+<Steps>
+
+1. **ADC voltage at 14.4 V.**
+
+   $$V = 14.4 \times \frac{270}{1270} = 3.06\ \text{V}$$ ✅
+
+2. **Divider current.**
+
+   $$I = \frac{14.4}{1.27\ \text{M}\Omega} = 11.3\ \mu\text{A}$$ ✅
+
+3. **Source resistance.** Seen from the ADC pin, $R_1$ and $R_2$ are in parallel:
+
+   $$R_s = \frac{1000 \times 270}{1270} = 212.6\ \text{k}\Omega$$ ✅
+
+4. **Time constant with $C_1$.**
+
+   $$\tau = 212{,}600 \times 100 \times 10^{-9} = 21.3\ \text{ms}$$ ✅
+
+5. **Dip from one sample.** In the worst case the 8 pF arrives empty and shares the charge of $C_1$:
+
+   $$\Delta V = 3.06 \times \frac{8 \times 10^{-12}}{100 \times 10^{-9}} = 0.245\ \text{mV}$$ ✅
+
+6. **Answer and check.** <span data-check="3.06" data-unit="V" data-label="ADC voltage at 14.4 V" /> <span data-check="11.3" data-unit="µA" data-label="Divider current" /> <span data-check="212.6" data-unit="kΩ" data-label="Source resistance" /> <span data-check="21.3" data-unit="ms" data-label="Time constant" /> <span data-check="0.245" data-unit="mV" data-label="Dip from one sample" /> 212.6 kΩ is four times the ADC limit. The capacitor makes it work: the dip is under one ADC step, and $C_1$ recovers in about $5\tau = 0.1$ s, so read no more than a few times a second. If the firmware must read fast, a buffer op-amp with a quiescent current under 1 µA does the same job. ✅
+
+</Steps>
+
+</details>
+
+### Problem 4: Reading pump current with a difference amplifier
+
+A 0.05 Ω shunt in the ground side of a pump gives a voltage proportional to the current. The ground wire back to the panel carries the pump current too, so the board ground is not the bottom of the shunt. A difference amplifier reads the two ends of the shunt and ignores the ground offset.
+
+```text
+     pump, 0 to 5 A
+          |                   IN+  +----------------+
+          +----------------------->|                |
+          |                        |  difference    |
+        [Rs]  0.05 Ω               |  amplifier     |-----> ADC pin
+          |                   IN-  |  R1 = 10 kΩ    |
+          +----------------------->|  Rf = ?        |
+          |                        +----------------+
+     ground wire to the panel
+```
+
+**Given:**
+- Shunt: 0.05 Ω; current: 0 A to 5 A
+- Output at 5 A: 3.0 V; $R_1 = 10$ kΩ; $R_f$ from E12
+- Op-amp gain-bandwidth product: 1 MHz
+
+**Find:** the shunt voltage at 5 A, the gain, $R_f$, the current for one ADC step, and the heat in the shunt at 5 A.
+
+<details>
+<summary>**Solution**</summary>
+
+<Steps>
+
+1. **Shunt voltage at 5 A.**
+
+   $$V = 5 \times 0.05 = 0.25\ \text{V}$$ ✅
+
+2. **Gain.**
+
+   $$G = \frac{3.0}{0.25} = 12$$ ✅
+
+3. **$R_f$.** For the difference amplifier $G = R_f/R_1$, and 120 kΩ is an E12 value:
+
+   $$R_f = 12 \times 10\ \text{k}\Omega = 120\ \text{k}\Omega$$ ✅
+
+4. **Current for one ADC step.** The output changes $12 \times 0.05 = 0.6$ V for each ampere:
+
+   $$\frac{0.806\ \text{mV}}{0.6\ \text{V/A}} = 1.34\ \text{mA}$$ ✅
+
+5. **Heat in the shunt.**
+
+   $$P = 5^2 \times 0.05 = 1.25\ \text{W}$$ ✅
+
+6. **Answer and check.** <span data-check="0.25" data-unit="V" data-label="Shunt voltage at 5 A" /> <span data-check="12" data-unit="" data-label="Gain" /> <span data-check="120" data-unit="kΩ" data-label="Rf" /> <span data-check="1.34" data-unit="mA" data-label="Current for one ADC step" /> <span data-check="1.25" data-unit="W" data-label="Heat in the shunt" /> Use a 2 W shunt. The bandwidth is $1\ \text{MHz}/(1 + 12) = 77$ kHz, far above any change in pump current. The two $R_1$ and the two $R_f$ must match: with 1 percent parts, part of the ground offset still passes, so use 0.1 percent resistors or a current sense amplifier chip. ✅
+
+</Steps>
+
+</details>
+
 ## Summary
 
 <InArticleAd />
