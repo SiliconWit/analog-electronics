@@ -350,6 +350,213 @@ A microcontroller (MCU) is a small computer on one chip. Its GPIO pins (general 
 - Small surface-mount resistors have lower power ratings, typically 1/16 W for size 0402, 1/10 W for 0603 and 1/8 W for 0805, so the size must match the power. The 60 mW LED resistor fits an 0603 part; it would be close to the limit of an 0402.
 </Card>
 
+## Engineering problems
+
+<InArticleAd />
+
+The problems use the parts of a small monitoring node: a status LED on a pin, a battery read by the ADC, and a pump whose current is measured. Where a resistor is chosen, take the standard E12 or E24 values (1.0, 1.2, 1.5, 1.8, 2.2, 2.7, 3.3, 3.9, 4.7, 5.6, 6.8, 8.2 for E12, and those plus 1.1, 1.3, 1.6, 2.0, 2.4, 3.0, 3.6, 4.3, 5.1, 6.2, 7.5, 9.1 for E24, times a power of ten).
+
+### Problem 1: Status LED on a 3.3 V pin
+
+A monitoring node shows "sending" with a red LED driven straight from a 3.3 V pin. To save battery and stay inside the pin rating, the LED current must not be more than 5 mA.
+
+```text
+   MCU pin, 3.3 V
+          |
+        [R1]  ?
+          |
+        [LED] red, 1.9 V
+          |
+         GND
+```
+
+**Given:**
+- Pin voltage when HIGH: 3.3 V
+- Red LED forward voltage: 1.9 V
+- Largest LED current: 5 mA
+- Resistors: E24 values
+
+**Find:** the exact resistor for 5 mA, the current with the E24 resistor you choose, and the power in that resistor.
+
+<details>
+<summary>**Solution**</summary>
+
+<Steps>
+
+1. **Voltage across the resistor.** By KVL the resistor takes what the LED does not.
+
+   $$V_R = 3.3 - 1.9 = 1.4\ \text{V}$$ ✅
+
+2. **Exact resistance.**
+
+   $$R = \frac{V_R}{I} = \frac{1.4}{0.005} = 280\ \Omega$$ ✅
+
+3. **Choose a standard value.** 280 ohm is not an E24 value. A smaller one (270 ohm) would pass more than 5 mA, so take the next value above: 300 ohm.
+
+   $$I = \frac{1.4}{300} = 4.67\ \text{mA}$$ ✅
+
+4. **Power in the resistor.**
+
+   $$P = I^2 R = 0.00467^2 \times 300 = 6.53\ \text{mW}$$ ✅
+
+5. **Answer and check.** <span data-check="280" data-unit="Ω" data-label="Exact resistor" /> <span data-check="4.67" data-unit="mA" data-label="Current with 300 ohm" /> <span data-check="6.53" data-unit="mW" data-label="Power in the resistor" /> The current is below 5 mA, and 6.5 mW is far inside even a 0402 resistor (1/16 W, 62.5 mW). Check by KVL: $4.67\ \text{mA} \times 300\ \Omega = 1.40$ V, and $1.40 + 1.9 = 3.3$ V. ✅
+
+</Steps>
+
+</details>
+
+### Problem 2: Reading a two-cell battery
+
+A node runs from two lithium-ion cells in series, 6.0 V when empty and 8.4 V when full. The firmware reads the battery through a divider into a 3.3 V, 12-bit ADC. The divider output must stay at or below 3.0 V, to keep a margin under the 3.3 V reference.
+
+```text
+  Battery, 6.0 to 8.4 V
+          |
+        [R1]  100 kΩ
+          |
+          +-----------> ADC pin, 0 to 3.3 V
+          |
+        [R2]  ?
+          |
+         GND
+```
+
+**Given:**
+- Battery: 6.0 V to 8.4 V, capacity 2600 mAh
+- $R_1 = 100$ kΩ; $R_2$ from the E12 values
+- Largest divider output: 3.0 V
+- ADC: 12 bits (4096 steps), 3.3 V reference
+
+**Find:** the largest $R_2$ allowed, the E12 value you choose, the ADC voltage at full and empty, the current the divider takes from the full battery, and the charge it takes in 30 days.
+
+<details>
+<summary>**Solution**</summary>
+
+<Steps>
+
+1. **Largest ratio.**
+
+   $$\frac{R_2}{R_1 + R_2} \le \frac{3.0}{8.4} = 0.357$$ ✅
+
+2. **Largest $R_2$.** Solve $R_2 = 0.357 (R_1 + R_2)$ for $R_2$:
+
+   $$R_2 \le \frac{0.357 \times 100}{1 - 0.357} = 55.6\ \text{k}\Omega$$ ✅
+
+3. **Choose a standard value.** The E12 value 56k is just above the limit (3.02 V at full), so take 47k.
+
+   $$\frac{47}{147} = 0.320, \quad V_{full} = 8.4 \times 0.320 = 2.69\ \text{V}, \quad V_{empty} = 6.0 \times 0.320 = 1.92\ \text{V}$$ ✅
+
+4. **Divider current.** The divider is always connected, so it is a load on the battery.
+
+   $$I = \frac{8.4}{147{,}000} = 57.1\ \mu\text{A}$$ ✅
+
+5. **Charge in 30 days.**
+
+   $$57.1\ \mu\text{A} \times 24 \times 30\ \text{h} = 41.1\ \text{mAh}$$ ✅
+
+6. **Answer and check.** <span data-check="55.6" data-unit="kΩ" data-label="Largest R2" /> <span data-check="47" data-unit="kΩ" data-label="Chosen R2" /> <span data-check="2.69" data-unit="V" data-label="ADC voltage at 8.4 V" /> <span data-check="1.92" data-unit="V" data-label="ADC voltage at 6.0 V" /> <span data-check="57.1" data-unit="µA" data-label="Divider current" /> <span data-check="41.1" data-unit="mAh" data-label="Charge in 30 days" /> The divider takes 1.6 percent of the 2600 mAh battery each month. One ADC step is $3.3/4096 = 0.806$ mV, which is $0.806/0.320 = 2.5$ mV of battery voltage: much finer than you need. ✅
+
+</Steps>
+
+</details>
+
+### Problem 3: The meter that changes the reading
+
+A technician checks the battery divider of Problem 2 with the battery full. A cheap meter has an input resistance of 1 MΩ; a good digital meter has 10 MΩ. The meter is in parallel with $R_2$.
+
+```text
+  Battery, 8.4 V
+          |
+        [R1]  100 kΩ
+          |
+          +--------------+
+          |              |
+        [R2]  47 kΩ    [Rm]  meter, 1 MΩ
+          |              |
+         GND            GND
+```
+
+**Given:**
+- $R_1 = 100$ kΩ, $R_2 = 47$ kΩ, battery 8.4 V
+- Meter input resistance $R_m$: 1 MΩ or 10 MΩ
+
+**Find:** the voltage each meter shows, and how far each is below the true 2.69 V, in percent.
+
+<details>
+<summary>**Solution**</summary>
+
+<Steps>
+
+1. **Lower part with the 1 MΩ meter.**
+
+   $$R_2 \parallel R_m = \frac{47 \times 1000}{47 + 1000} = 44.9\ \text{k}\Omega$$ ✅
+
+2. **Reading with the 1 MΩ meter.**
+
+   $$V = 8.4 \times \frac{44.9}{100 + 44.9} = 2.60\ \text{V}$$ ✅
+
+3. **Reading with the 10 MΩ meter.** $47 \parallel 10{,}000 = 46.8$ kΩ.
+
+   $$V = 8.4 \times \frac{46.8}{146.8} = 2.68\ \text{V}$$ ✅
+
+4. **Answer and check.** <span data-check="2.60" data-unit="V" data-label="Reading with 1 MΩ" /> <span data-check="2.68" data-unit="V" data-label="Reading with 10 MΩ" /> <span data-check="3.1" data-unit="%" data-label="Error with 1 MΩ" data-tol="0.2" /> <span data-check="0.32" data-unit="%" data-label="Error with 10 MΩ" data-tol="0.05" /> The 1 MΩ meter reads 3.1 percent low, which looks like a battery 0.26 V lower than it is. The rule: a load 100 times larger than $R_2$ keeps the error under 1 percent. ✅
+
+</Steps>
+
+</details>
+
+### Problem 4: A shunt resistor for pump current
+
+A 12 V pump in a water tank is switched by a MOSFET. A shunt resistor between the MOSFET and ground lets the ADC read the pump current, so the node can report a dry run or a blocked pump.
+
+```text
+  +12 V
+    |
+  [PUMP]  2.5 A
+    |
+  [Q1]  MOSFET switch
+    |
+    +------> to ADC
+    |
+  [Rs]  0.1 Ω shunt
+    |
+   GND
+```
+
+**Given:**
+- Supply: 12 V; pump current when running: 2.5 A; when stalled: 6 A
+- Shunt: $R_s = 0.1\ \Omega$
+- Resistor ratings: 0805 package 1/8 W, 2512 package 1 W
+
+**Find:** the shunt voltage at 2.5 A, the power in the shunt when running and when stalled, and the voltage left for the pump (take the MOSFET as a short circuit).
+
+<details>
+<summary>**Solution**</summary>
+
+<Steps>
+
+1. **Shunt voltage.**
+
+   $$V_s = I R_s = 2.5 \times 0.1 = 0.25\ \text{V}$$ ✅
+
+2. **Power when running.**
+
+   $$P = I^2 R_s = 2.5^2 \times 0.1 = 0.625\ \text{W}$$ ✅
+
+3. **Power when stalled.**
+
+   $$P = 6^2 \times 0.1 = 3.6\ \text{W}$$ ✅
+
+4. **Voltage left for the pump.** By KVL:
+
+   $$V_{pump} = 12 - 0.25 = 11.75\ \text{V}$$ ✅
+
+5. **Answer and check.** <span data-check="0.25" data-unit="V" data-label="Shunt voltage" /> <span data-check="0.625" data-unit="W" data-label="Shunt power, running" /> <span data-check="3.6" data-unit="W" data-label="Shunt power, stalled" /> <span data-check="11.75" data-unit="V" data-label="Voltage for the pump" /> An 0805 part would carry five times its rating while the pump runs; the 1 W 2512 part is right for running. A stall gives 3.6 W, so the firmware must switch the pump off within a second or two, or the shunt must be a larger part. A smaller shunt (0.05 ohm) halves the heat and the signal; an amplifier can make up the signal. ✅
+
+</Steps>
+
+</details>
+
 ## Summary
 
 <InArticleAd />
