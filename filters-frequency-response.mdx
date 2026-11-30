@@ -408,6 +408,202 @@ The predictions are for the circuit you built, 10k and 15 nF, with a cutoff of 1
 - Averaging ADC samples in software is a digital low-pass filter. It cannot remove an alias.
 </Card>
 
+## Engineering problems
+
+<InArticleAd />
+
+The problems design the filters of a monitoring device: before an ADC, against aliasing, after a PWM pin, and on a vibration channel. Problems 1 and 2 can be checked on the [sensor signal bench](/learn/simulators/sensor-signal/), which has the same probe, cable, filter and ADC.
+
+### Problem 1: Filtering mains hum from a temperature probe
+
+A temperature probe gives 1.2 V to 1.8 V. Its cable runs beside a motor and picks up 150 mV peak of hum at 50 Hz. The ADC reads 10 times a second. A first-order RC filter with a 1 µF capacitor must bring the hum down to 5 mV or less.
+
+```text
+  probe, 1.2 V to 1.8 V
+  150 mV hum at 50 Hz ----------[R1]-----+------> ADC pin, 10 readings/s
+                                ?        |
+                                       [C1]  1 µF
+                                         |
+                                        GND
+```
+
+**Given:**
+- Hum: 150 mV peak at 50 Hz; target: 5 mV or less
+- $C = 1$ µF; $R$ from the E12 values
+- ADC: 10 readings a second
+
+**Find:** the highest cutoff frequency allowed, the least resistance, the E12 resistor you choose, the hum left with it, and the time the filter takes to follow a step to within 1 percent.
+
+<details>
+<summary>**Solution**</summary>
+
+<Steps>
+
+1. **Ratio needed.** $5/150 = 1/30$ at 50 Hz. ✅
+
+2. **Highest cutoff.** From $1/\sqrt{1 + (50/f_c)^2} = 1/30$, $(50/f_c)^2 = 899$:
+
+   $$f_c = \frac{50}{\sqrt{899}} = 1.67\ \text{Hz}$$ ✅
+
+3. **Least resistance.**
+
+   $$R = \frac{1}{2\pi f_c C} = \frac{1}{2\pi \times 1.67 \times 10^{-6}} = 95.4\ \text{k}\Omega$$ ✅
+
+4. **Choose 100 kΩ.** Then $f_c = 1/(2\pi \times 0.1) = 1.59$ Hz and:
+
+   $$V_{hum} = \frac{150}{\sqrt{1 + (50/1.59)^2}} = 4.77\ \text{mV}$$ ✅
+
+5. **Time to follow a step.** $\tau = 0.1$ s:
+
+   $$t = 4.6\,\tau = 0.46\ \text{s}$$ ✅
+
+6. **Answer and check.** <span data-check="1.67" data-unit="Hz" data-label="Highest cutoff" /> <span data-check="95.4" data-unit="kΩ" data-label="Least resistance" /> <span data-check="100" data-unit="kΩ" data-label="Chosen resistor" /> <span data-check="4.77" data-unit="mV" data-label="Hum left" /> <span data-check="0.46" data-unit="s" data-label="Time to follow a step" /> A temperature that changes over minutes does not mind half a second of lag. The cutoff of 1.59 Hz is also well below the Nyquist frequency of 5 Hz. On the [sensor signal bench](/learn/simulators/sensor-signal/), choose "The same probe with an RC filter" (100 kΩ, 1 µF, 10 readings a second): "Hum left after the filter" shows 4.8 mV and "Follows a step in" shows 0.46 s. ✅
+
+</Steps>
+
+</details>
+
+### Problem 2: The slow wave that is not there
+
+The same probe is read with no filter. The readings show a slow wave that the water does not have. Hum at the mains frequency is folded by sampling to the distance from the nearest whole multiple of the sampling rate.
+
+```text
+  +--------+      +-----------------+      +-------------+
+  | sensor |----->| cable picks up  |----->| ADC, fs     |
+  |        |      | 50 Hz mains hum |      | readings/s  |
+  +--------+      +-----------------+      +-------------+
+```
+
+**Given:**
+- Mains: 50 Hz (and 60 Hz on sites in the Americas)
+- Sampling rates tried: 49, 51, 50 and 10 readings a second
+
+**Find:** the frequency at which 50 Hz hum appears when read 49, 51, 50 and 10 times a second, and where 60 Hz hum appears when read 49 times a second.
+
+<details>
+<summary>**Solution**</summary>
+
+<Steps>
+
+1. **49 readings a second.** The nearest multiple of 49 to 50 is 49:
+
+   $$f_a = |50 - 49| = 1\ \text{Hz}$$ ✅
+
+2. **51 readings a second.**
+
+   $$f_a = |50 - 51| = 1\ \text{Hz}$$ ✅
+
+3. **50 and 10 readings a second.** 50 is a whole multiple of both (1 times 50, 5 times 10), so $f_a = 0$: every reading catches the hum at the same point of its cycle. It shows as a fixed offset, not a wave. ✅
+
+4. **60 Hz read 49 times a second.** The nearest multiple of 49 is 49:
+
+   $$f_a = |60 - 49| = 11\ \text{Hz}$$ ✅
+
+5. **Answer and check.** <span data-check="1" data-unit="Hz" data-label="50 Hz read at 49 per second" data-tol="0.01" /> <span data-check="1" data-unit="Hz" data-label="50 Hz read at 51 per second" data-tol="0.01" /> <span data-check="0" data-unit="Hz" data-label="50 Hz read at 50 per second" data-tol="0.01" /> <span data-check="0" data-unit="Hz" data-label="50 Hz read at 10 per second" data-tol="0.01" /> <span data-check="11" data-unit="Hz" data-label="60 Hz read at 49 per second" data-tol="0.01" /> A 1 Hz wave in a temperature log looks like a real effect, and no averaging after the ADC can remove it. The offset at 10 readings a second is worse: it looks steady and correct. Only the analog filter of Problem 1 removes both. On the [sensor signal bench](/learn/simulators/sensor-signal/), set R to 0 and try each rate: "Hum shows up as" gives the same answers; set the mains to 60 Hz for the last one. ✅
+
+</Steps>
+
+</details>
+
+### Problem 3: A setpoint voltage from a PWM pin
+
+A controller has no DAC, so it makes a 0 V to 3.3 V setpoint for a valve positioner from a 20 kHz PWM pin and an RC filter. A buffer follows the filter. The timer clock is 72 MHz.
+
+```text
+  PWM pin, 20 kHz
+  0 or 3.3 V  ---------[R1]-----+-------> buffer, then the setpoint
+                      10 kΩ     |         input of a valve positioner
+                              [C1]  470 nF
+                                |
+                               GND
+```
+
+**Given:**
+- PWM: 20 kHz, 0 V or 3.3 V; worst ripple at 50 percent duty
+- Filter: $R = 10$ kΩ, $C = 470$ nF
+- Timer clock: 72 MHz
+
+**Find:** the time constant, the cutoff frequency, the peak-to-peak ripple at 50 percent duty, the time to settle to within 1 percent after a change, and the smallest step of the setpoint.
+
+<details>
+<summary>**Solution**</summary>
+
+<Steps>
+
+1. **Time constant and cutoff.**
+
+   $$\tau = 10{,}000 \times 470 \times 10^{-9} = 4.7\ \text{ms}, \qquad f_c = \frac{1}{2\pi \times 0.0047} = 33.9\ \text{Hz}$$ ✅
+
+2. **Ripple.** The period of 50 µs is about 100 times shorter than $\tau$, so the capacitor current is almost constant: $(3.3 - 1.65)/R$ for half the period.
+
+   $$\Delta V \approx \frac{V D(1 - D)}{f R C} = \frac{3.3 \times 0.25}{20{,}000 \times 0.0047} = 8.78\ \text{mV}$$ ✅
+
+3. **Settling time.**
+
+   $$t = 4.6\,\tau = 21.6\ \text{ms}$$ ✅
+
+4. **Smallest step.** The timer counts $72 \times 10^6 / 20{,}000 = 3600$ steps a period:
+
+   $$\frac{3.3}{3600} = 0.917\ \text{mV}$$ ✅
+
+5. **Answer and check.** <span data-check="4.7" data-unit="ms" data-label="Time constant" /> <span data-check="33.9" data-unit="Hz" data-label="Cutoff frequency" /> <span data-check="8.78" data-unit="mV" data-label="Ripple" /> <span data-check="21.6" data-unit="ms" data-label="Settling time" /> <span data-check="0.917" data-unit="mV" data-label="Smallest step" /> The ripple is about 0.3 percent of full scale, and a valve that moves in seconds does not see 20 ms of settling. For less ripple, a second RC stage cuts it far more than a larger single capacitor, which would also slow the setpoint. ✅
+
+</Steps>
+
+</details>
+
+### Problem 4: A band-pass filter for a vibration channel
+
+A piezo vibration sensor on a pump bearing must pass 10 Hz to 1 kHz to the ADC. The pump turns at 1470 rpm, so its running speed is 24.5 Hz. The high-pass resistor returns to the 1.65 V mid-rail, so the signal sits in the middle of the ADC range.
+
+```text
+                       C1 ?                    R2 100 kΩ
+  piezo sensor ---------||--------+--------------[R2]------+------> ADC
+                                  |                        |
+                                [R1]  10 kΩ              [C2]  ?
+                                  |                        |
+                               1.65 V                     GND
+                              mid-rail
+```
+
+**Given:**
+- High-pass: $R_1 = 10$ kΩ, target cutoff 10 Hz
+- Low-pass: $R_2 = 100$ kΩ (10 times $R_1$, to keep loading small), target cutoff 1 kHz
+- Capacitors: E6 values (1.0, 1.5, 2.2, 3.3, 4.7, 6.8 times a power of ten)
+
+**Find:** the exact high-pass capacitor, both cutoff frequencies with the E6 values you choose, the centre frequency, and the gain at the running speed (ignore the loading between stages).
+
+<details>
+<summary>**Solution**</summary>
+
+<Steps>
+
+1. **High-pass capacitor.**
+
+   $$C_1 = \frac{1}{2\pi \times 10{,}000 \times 10} = 1.59\ \mu\text{F}$$ ✅
+
+2. **Choose 1.5 µF.** A smaller capacitor raises the cutoff a little:
+
+   $$f_{cL} = \frac{1}{2\pi \times 10{,}000 \times 1.5 \times 10^{-6}} = 10.6\ \text{Hz}$$ ✅
+
+3. **Low-pass capacitor.** The exact value is $1/(2\pi \times 100{,}000 \times 1000) = 1.59$ nF; choose 1.5 nF:
+
+   $$f_{cH} = \frac{1}{2\pi \times 100{,}000 \times 1.5 \times 10^{-9}} = 1061\ \text{Hz}$$ ✅
+
+4. **Centre frequency.**
+
+   $$f_0 = \sqrt{10.6 \times 1061} = 106\ \text{Hz}$$ ✅
+
+5. **Gain at 24.5 Hz.** High-pass: $(24.5/10.6)/\sqrt{1 + (24.5/10.6)^2} = 0.918$. Low-pass: $1/\sqrt{1 + (24.5/1061)^2} = 0.9997$.
+
+   $$G = 0.918 \times 0.9997 = 0.917$$ ✅
+
+6. **Answer and check.** <span data-check="1.59" data-unit="µF" data-label="Exact high-pass capacitor" /> <span data-check="10.6" data-unit="Hz" data-label="Lower cutoff" /> <span data-check="1061" data-unit="Hz" data-label="Upper cutoff" /> <span data-check="106" data-unit="Hz" data-label="Centre frequency" /> <span data-check="0.917" data-unit="" data-label="Gain at 24.5 Hz" /> The running speed passes at 92 percent, so a trend of vibration at 1x speed loses 8 percent; correct for it in the firmware, or use 2.2 µF for a lower cutoff of 7.2 Hz. The ADC must read at least 2 kHz, and better 5 kHz, so that the 1 kHz edge does not alias. ✅
+
+</Steps>
+
+</details>
+
 ## Summary
 
 <InArticleAd />
