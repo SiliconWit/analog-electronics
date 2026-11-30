@@ -347,6 +347,207 @@ For this you need a small relay and a transistor. The transistor is used here as
 - Indicator LEDs. Each status LED is a diode with a current-limiting resistor. The forward voltage of the LED color sets the resistor value.
 </Card>
 
+## Engineering problems
+
+<InArticleAd />
+
+The problems place diodes where a monitoring device needs them: across a coil, at the battery input, at an ADC pin that a field wire can reach, and in the supply of a panel.
+
+### Problem 1: Flyback diode for a door lock
+
+A cold store has an electric door lock: a 12 V solenoid switched by a MOSFET from the MCU. The coil has 48 Ω and 150 mH. The first design puts a 1N4007 across the coil. The second puts a 24 V Zener in series with the 1N4007, so that the lock releases faster.
+
+```text
+   +12 V
+     |
+     +-----------+
+     |           |
+  [COIL]       [D1]  1N4007, stripe at the top
+     |           |
+     |         [D2]  24 V Zener (second design only)
+     |           |
+     +-----------+
+     |
+   [Q1]  MOSFET, 60 V rating
+     |
+    GND
+
+  lock coil: 48 Ω, 150 mH
+```
+
+**Given:**
+- Supply: 12 V; coil: $R = 48\ \Omega$, $L = 150$ mH
+- Diode drop: 0.7 V; Zener voltage: 24 V
+- MOSFET rating: 60 V
+
+**Find:** the coil current, the energy in the coil, the drain voltage at switch-off with each design, and the time the current takes to fall to zero with each design.
+
+<details>
+<summary>**Solution**</summary>
+
+<Steps>
+
+1. **Coil current and energy.**
+
+   $$I_0 = \frac{12}{48} = 0.25\ \text{A}, \qquad E = \tfrac{1}{2} L I_0^2 = 0.5 \times 0.15 \times 0.25^2 = 4.69\ \text{mJ}$$ ✅
+
+2. **Drain voltage.** At switch-off the coil current flows on through the diode path, so the drain rises to the supply plus the voltage of that path.
+
+   $$V_{D1} = 12 + 0.7 = 12.7\ \text{V}, \qquad V_{D2} = 12 + 0.7 + 24 = 36.7\ \text{V}$$ ✅
+
+3. **Fall time, diode only.** In the loop, $L\,di/dt = -(iR + V_{clamp})$. The current falls toward $-V_{clamp}/R$ with $\tau = L/R = 3.125$ ms and reaches zero at:
+
+   $$t = \tau \ln\left(1 + \frac{I_0 R}{V_{clamp}}\right) = 3.125 \times \ln\left(1 + \frac{12}{0.7}\right) = 9.06\ \text{ms}$$ ✅
+
+4. **Fall time, diode and Zener.** $V_{clamp} = 24.7$ V:
+
+   $$t = 3.125 \times \ln\left(1 + \frac{12}{24.7}\right) = 1.24\ \text{ms}$$ ✅
+
+5. **Answer and check.** <span data-check="0.25" data-unit="A" data-label="Coil current" /> <span data-check="4.69" data-unit="mJ" data-label="Energy in the coil" /> <span data-check="12.7" data-unit="V" data-label="Drain voltage, diode only" /> <span data-check="36.7" data-unit="V" data-label="Drain voltage, with Zener" /> <span data-check="9.06" data-unit="ms" data-label="Fall time, diode only" /> <span data-check="1.24" data-unit="ms" data-label="Fall time, with Zener" /> The Zener makes the release seven times faster and still keeps the drain at 36.7 V, well under the 60 V rating. A larger clamp voltage gives a faster release, and the MOSFET rating sets the limit. ✅
+
+</Steps>
+
+</details>
+
+### Problem 2: Reverse polarity protection on a one-cell node
+
+A node runs from one lithium-ion cell (3.0 V to 4.2 V) through a 3.3 V LDO that needs 0.25 V of dropout at 100 mA. A battery fitted backwards must not damage it. Three protections are possible: a silicon diode (0.7 V), a Schottky diode (0.35 V at 100 mA) or a P-channel MOSFET (50 mΩ when on).
+
+```text
+  Li-ion cell          protection          LDO 3.3 V
+  3.0 to 4.2 V ----------[D1]---------+---[LDO]---+------> MCU, 100 mA
+                     diode or MOSFET  |           |
+                                    [C1]        [C2]
+                                      |           |
+                                     GND         GND
+```
+
+**Given:**
+- Load: 100 mA at 3.3 V; LDO dropout: 0.25 V
+- Silicon diode 0.7 V; Schottky 0.35 V; P-MOSFET 50 mΩ
+
+**Find:** for each protection, the lowest cell voltage at which the output is still 3.3 V, and the power lost in the protection.
+
+<details>
+<summary>**Solution**</summary>
+
+<Steps>
+
+1. **What the LDO needs.** $3.3 + 0.25 = 3.55$ V at its input. The cell must give that plus the drop of the protection. ✅
+
+2. **Silicon diode.**
+
+   $$V_{min} = 3.55 + 0.7 = 4.25\ \text{V}, \qquad P = 0.7 \times 0.1 = 70\ \text{mW}$$ ✅
+
+3. **Schottky diode.**
+
+   $$V_{min} = 3.55 + 0.35 = 3.90\ \text{V}, \qquad P = 0.35 \times 0.1 = 35\ \text{mW}$$ ✅
+
+4. **P-channel MOSFET.** Its drop is $0.1 \times 0.05 = 5$ mV.
+
+   $$V_{min} = 3.55 + 0.005 = 3.555\ \text{V}, \qquad P = 0.1^2 \times 0.05 = 0.5\ \text{mW}$$ ✅
+
+5. **Answer and check.** <span data-check="4.25" data-unit="V" data-label="Lowest cell voltage, silicon" /> <span data-check="3.90" data-unit="V" data-label="Lowest cell voltage, Schottky" /> <span data-check="3.555" data-unit="V" data-label="Lowest cell voltage, MOSFET" /> <span data-check="70" data-unit="mW" data-label="Loss, silicon" /> <span data-check="35" data-unit="mW" data-label="Loss, Schottky" /> <span data-check="0.5" data-unit="mW" data-label="Loss, MOSFET" /> The silicon diode never works: a full cell is only 4.2 V. The Schottky loses the regulation at 3.9 V, while a lithium-ion cell gives most of its charge between 3.9 V and 3.5 V. On one cell, the P-channel MOSFET is the only good choice. ✅
+
+</Steps>
+
+</details>
+
+### Problem 3: Clamping an ADC input
+
+A level sensor gives 0 V to 3 V on a field wire. During wiring work someone can touch the wire to the 24 V panel supply. A series resistor and a 3.3 V Zener keep the ADC pin safe.
+
+```text
+  field input          R1 4.7 kΩ
+  0 to 3 V, fault 24 V -----[R1]-----+-------> ADC pin
+                                     |
+                                   [D1]  3.3 V Zener,
+                                     |   stripe at the top
+                                    GND
+```
+
+**Given:**
+- Fault voltage: 24 V; Zener: 3.3 V, 300 mW rating
+- Series resistor: 4.7 kΩ
+- Resistor ratings: 0603 is 0.1 W, 1206 is 0.25 W
+
+**Find:** the Zener current, the Zener power and the resistor power during the fault.
+
+<details>
+<summary>**Solution**</summary>
+
+<Steps>
+
+1. **Zener current.** The Zener holds the pin at 3.3 V, and the resistor takes the rest.
+
+   $$I = \frac{24 - 3.3}{4700} = 4.40\ \text{mA}$$ ✅
+
+2. **Zener power.**
+
+   $$P_Z = 3.3 \times 0.00440 = 14.5\ \text{mW}$$ ✅
+
+3. **Resistor power.**
+
+   $$P_R = \frac{20.7^2}{4700} = 91.2\ \text{mW}$$ ✅
+
+4. **Answer and check.** <span data-check="4.40" data-unit="mA" data-label="Zener current" /> <span data-check="14.5" data-unit="mW" data-label="Zener power" /> <span data-check="91.2" data-unit="mW" data-label="Resistor power" /> The Zener is far inside its rating. The resistor is the weak part: 91 mW is 91 percent of an 0603 rating, so use a 1206. A Zener starts to take a little current below its rated voltage, so at 3.0 V a 3.3 V part can pull the reading down; check its leakage, or use a 3.6 V part where the ADC allows it. ✅
+
+</Steps>
+
+</details>
+
+### Problem 4: Filter capacitor for a panel supply
+
+A monitoring panel takes 0.3 A at 5 V from a 7805 regulator. The 7805 is fed from a 9 V AC transformer, a bridge rectifier and one filter capacitor. The mains may be 10 percent low or 10 percent high.
+
+```text
+  mains   +-------------+    +--------+         +-------+
+  ------->| transformer |--->| bridge |---+---->| 7805  |----> 5 V, 0.3 A
+          | 9 V AC      |    | 4 x D  |   |     |       |
+          +-------------+    +--------+ [C1]    +---+---+
+                                          |         |
+                                         GND       GND
+```
+
+**Given:**
+- Transformer: 9 V RMS at normal mains; mains 50 Hz, plus or minus 10 percent
+- Bridge: two diode drops, 1.4 V
+- 7805: needs at least 7 V at its input
+- Load: 0.3 A; electrolytic values 1000, 1500, 2200 µF, tolerance minus 20 percent
+
+**Find:** the peak capacitor voltage at low mains, the least capacitance, the value you choose, the ripple with that value at normal mains, and the heat in the 7805 at normal mains.
+
+<details>
+<summary>**Solution**</summary>
+
+<Steps>
+
+1. **Peak at low mains.**
+
+   $$V_{pk} = 0.9 \times 9 \times \sqrt{2} - 1.4 = 10.06\ \text{V}$$ ✅
+
+2. **Ripple allowed.** The bottom of the ripple must stay at 7 V: $10.06 - 7 = 3.06$ V.
+
+3. **Least capacitance.** From $V_{ripple} = I/(2fC)$:
+
+   $$C = \frac{0.3}{2 \times 50 \times 3.06} = 982\ \mu\text{F}$$ ✅
+
+4. **Choose a value.** 1000 µF can be 800 µF, too small. 1500 µF is at least 1200 µF. ✅
+
+5. **Ripple at normal mains.**
+
+   $$V_{ripple} = \frac{0.3}{100 \times 0.0015} = 2.0\ \text{V}$$ ✅
+
+6. **Heat in the 7805.** The peak is $9\sqrt{2} - 1.4 = 11.33$ V and the average input is about $11.33 - 1.0 = 10.33$ V.
+
+   $$P = (10.33 - 5) \times 0.3 = 1.6\ \text{W}$$ ✅
+
+7. **Answer and check.** <span data-check="10.06" data-unit="V" data-label="Peak at low mains" /> <span data-check="982" data-unit="µF" data-label="Least capacitance" /> <span data-check="1500" data-unit="µF" data-label="Chosen capacitor" /> <span data-check="2.0" data-unit="V" data-label="Ripple at normal mains" /> <span data-check="1.6" data-unit="W" data-label="Heat in the 7805" /> At high mains the peak is $1.1 \times 9 \times \sqrt{2} - 1.4 = 12.6$ V, so a 25 V capacitor gives the margin of 1.5 times. 1.6 W is near the limit of a TO-220 without a heat sink: fit a small one. Build this only on the low-voltage side; wiring the transformer to the mains is work for a licensed electrician. ✅
+
+</Steps>
+
+</details>
+
 ## Summary
 
 <InArticleAd />
