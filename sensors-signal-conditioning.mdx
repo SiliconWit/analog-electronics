@@ -475,6 +475,230 @@ Conditioning matters most where monitoring is most useful: a thermocouple on a m
 - Part tolerances cause errors even in a good circuit. A product is calibrated: it measures known reference values and stores the corrections in flash memory.
 </Card>
 
+## Engineering problems
+
+<InArticleAd />
+
+The problems are complete front ends of monitoring devices: a cold room thermistor, a 4 to 20 mA pressure loop, a strain gauge on a machine frame, and an ADC input that must survive a wiring fault. The ADC is 12 bits on 3.3 V (one step is 0.806 mV). Problem 4 can be checked on the [sensor signal bench](/learn/simulators/sensor-signal/).
+
+### Problem 1: A thermistor divider for a cold room
+
+A freezer room runs from minus 25 °C to plus 5 °C. A 10 kΩ NTC thermistor (B = 3950) sits under a fixed resistor on 3.3 V. With the usual 10 kΩ on top, most of the ADC range is wasted at these temperatures.
+
+```text
+    3.3 V
+      |
+    [Rf]  ?
+      |
+      +------> ADC pin
+      |
+    [NTC]  10 kΩ at 25 °C, B 3950
+      |
+     GND
+```
+
+**Given:**
+- Thermistor: 10 kΩ at 25 °C, B = 3950; supply 3.3 V
+- Range: minus 25 °C to plus 5 °C; middle minus 10 °C
+- Fixed resistor: E24 value nearest to the thermistor at the middle
+
+**Find:** the thermistor resistance at minus 10 °C, the fixed resistor you choose, the ADC voltage at minus 25 °C and at plus 5 °C, and the change of voltage for each °C at minus 10 °C with your resistor and with 10 kΩ.
+
+<details>
+<summary>**Solution**</summary>
+
+<Steps>
+
+1. **Thermistor at minus 10 °C.** $T = 263.15$ K:
+
+   $$R = 10{,}000 \times e^{3950\,(1/263.15 - 1/298.15)} = 58.2\ \text{k}\Omega$$ ✅
+
+2. **Choose the fixed resistor.** The nearest E24 value is 56 kΩ. ✅
+
+3. **Voltages at the ends.** The thermistor is 144.3 kΩ at minus 25 °C and 25.9 kΩ at plus 5 °C:
+
+   $$V_{-25} = 3.3 \times \frac{144.3}{56 + 144.3} = 2.38\ \text{V}, \qquad V_{+5} = 3.3 \times \frac{25.9}{56 + 25.9} = 1.04\ \text{V}$$ ✅
+
+4. **Change for each °C at minus 10 °C.** Take the voltage at minus 9.5 °C and at minus 10.5 °C:
+
+   $$\text{56 kΩ: } 47.0\ \text{mV/°C}, \qquad \text{10 kΩ: } 23.5\ \text{mV/°C}$$ ✅
+
+5. **Answer and check.** <span data-check="58.2" data-unit="kΩ" data-label="Thermistor at minus 10 °C" /> <span data-check="56" data-unit="kΩ" data-label="Fixed resistor" /> <span data-check="2.38" data-unit="V" data-label="Voltage at minus 25 °C" /> <span data-check="1.04" data-unit="V" data-label="Voltage at plus 5 °C" /> <span data-check="47.0" data-unit="mV/°C" data-label="Change with 56 kΩ" /> <span data-check="23.5" data-unit="mV/°C" data-label="Change with 10 kΩ" /> The 56 kΩ divider uses 1.33 V of the range instead of 0.70 V and gives twice the signal for each degree: about 58 ADC steps per °C. The source resistance is now up to $56 \parallel 144 = 40$ kΩ, so give the ADC a long sampling time or a capacitor at the pin. ✅
+
+</Steps>
+
+</details>
+
+### Problem 2: A 4 to 20 mA pressure loop
+
+A pressure transmitter (0 bar to 10 bar) on a pump discharge sends 4 to 20 mA over 100 m of cable from a 24 V supply. A 150 Ω resistor at the controller turns the current into a voltage for the ADC. The transmitter needs at least 12 V across itself to work.
+
+```text
+   +24 V ------------------------------+
+                                       |
+                              +-----------------+
+                              | pressure        |
+                              | transmitter     |
+                              | 0 to 10 bar     |
+                              +-----------------+
+                                       |   4 to 20 mA, 100 m of cable
+                                       |
+                                       +-------> ADC pin
+                                       |
+                                     [Rs]  150 Ω
+                                       |
+                                      GND
+```
+
+**Given:**
+- Loop: 4 mA at 0 bar, 20 mA at 10 bar; supply 24 V; transmitter needs 12 V
+- Sense resistor: 150 Ω
+- Cable: two wires of 100 m, 0.5 mm² copper, 0.0172 Ω·mm²/m
+- A reading of 1.95 V; a broken wire is any current below 3.6 mA
+
+**Find:** the ADC voltage at 4 mA and at 20 mA, the pressure for a reading of 1.95 V, the largest loop resistance the transmitter allows, the cable resistance, and the voltage below which the firmware reports a broken loop.
+
+<details>
+<summary>**Solution**</summary>
+
+<Steps>
+
+1. **Voltage at both ends of the range.**
+
+   $$V_4 = 0.004 \times 150 = 0.60\ \text{V}, \qquad V_{20} = 0.020 \times 150 = 3.00\ \text{V}$$ ✅
+
+2. **Pressure for 1.95 V.** The current is $1.95/150 = 13.0$ mA:
+
+   $$p = \frac{13.0 - 4}{16} \times 10 = 5.63\ \text{bar}$$ ✅
+
+3. **Largest loop resistance.** At 20 mA the loop must leave 12 V for the transmitter:
+
+   $$R_{max} = \frac{24 - 12}{0.020} = 600\ \Omega$$ ✅
+
+4. **Cable resistance.**
+
+   $$R_{cable} = \frac{0.0172 \times 2 \times 100}{0.5} = 6.88\ \Omega$$ ✅
+
+5. **Broken loop limit.**
+
+   $$V = 0.0036 \times 150 = 0.54\ \text{V}$$ ✅
+
+6. **Answer and check.** <span data-check="0.60" data-unit="V" data-label="Voltage at 4 mA" /> <span data-check="3.00" data-unit="V" data-label="Voltage at 20 mA" /> <span data-check="5.63" data-unit="bar" data-label="Pressure at 1.95 V" /> <span data-check="600" data-unit="Ω" data-label="Largest loop resistance" /> <span data-check="6.88" data-unit="Ω" data-label="Cable resistance" /> <span data-check="0.54" data-unit="V" data-label="Broken loop limit" /> The loop uses $150 + 6.88 = 157$ Ω of the 600 Ω allowed, so the cable could be much longer. The live zero is the reason for 4 mA: 0 bar reads 0.60 V, so a reading near 0 V is a broken wire and never a real pressure. The cable resistance does not change the reading, because the same current flows through every part of the loop. ✅
+
+</Steps>
+
+</details>
+
+### Problem 3: A strain gauge on a press frame
+
+A quarter bridge with one 350 Ω gauge (gauge factor 2.0) watches the strain in the frame of a press, up to plus or minus 1000 microstrain. The bridge runs from 3.3 V. An INA333 on 3.3 V amplifies it, with its REF pin at 1.65 V so that both signs fit. Its gain is $1 + 100\ \text{k}\Omega / R_G$. The output should swing plus or minus 1.5 V about 1.65 V.
+
+```text
+            3.3 V
+              |
+       +------+------+
+       |             |
+     [R1]  350 Ω   [R2]  350 Ω
+       |             |
+       +---> IN-     +---> IN+     INA333, gain 1 + 100 kΩ / RG
+       |             |             REF at 1.65 V, output to the ADC
+     [R3]  350 Ω   [R4]  gauge 350 Ω
+       |             |
+       +------+------+
+              |
+             GND
+```
+
+**Given:**
+- Bridge: 3.3 V, 350 Ω arms, gauge factor 2.0; strain up to 1000 microstrain
+- INA333: $G = 1 + 100\ \text{k}\Omega / R_G$, REF at 1.65 V; $R_G$ from E24
+- Wanted swing: 1.5 V at 1000 microstrain
+
+**Find:** the bridge output at 1000 microstrain, the gain needed, the E24 value of $R_G$, the output voltage at plus 1000 microstrain, and the strain for one ADC step.
+
+<details>
+<summary>**Solution**</summary>
+
+<Steps>
+
+1. **Bridge output.** For a quarter bridge, $V \approx \frac{V_{CC}}{4} \times GF \times \epsilon$:
+
+   $$V = \frac{3.3}{4} \times 2.0 \times 0.001 = 1.65\ \text{mV}$$ ✅
+
+2. **Gain needed.**
+
+   $$G = \frac{1.5}{0.00165} = 909$$ ✅
+
+3. **$R_G$.**
+
+   $$R_G = \frac{100{,}000}{909 - 1} = 110.1\ \Omega$$
+
+   110 Ω is an E24 value, so $G = 1 + 100{,}000/110 = 910$. ✅
+
+4. **Output at plus 1000 microstrain.**
+
+   $$V_{out} = 1.65 + 910 \times 1.65\ \text{mV} = 3.15\ \text{V}$$ ✅
+
+5. **Strain for one ADC step.** One microstrain gives $910 \times 0.825 \times 2.0 \times 10^{-6} = 1.50$ mV at the output:
+
+   $$\frac{0.806}{1.50} = 0.54\ \text{microstrain}$$ ✅
+
+6. **Answer and check.** <span data-check="1.65" data-unit="mV" data-label="Bridge output" /> <span data-check="909" data-unit="" data-label="Gain needed" /> <span data-check="110" data-unit="Ω" data-label="RG" /> <span data-check="3.15" data-unit="V" data-label="Output at plus 1000 microstrain" /> <span data-check="0.54" data-unit="microstrain" data-label="Strain for one ADC step" /> At minus 1000 microstrain the output is 0.15 V, inside the swing of a rail-to-rail part. Half a microstrain per step is finer than the gauge itself is accurate, so noise and temperature drift set the real limit: a dummy gauge in place of $R_3$, on an unloaded piece of the same steel, cancels the temperature effect. ✅
+
+</Steps>
+
+</details>
+
+### Problem 4: An input that survives a wiring fault
+
+A probe on a field wire gives 1.2 V to 1.8 V and picks up 150 mV peak of 50 Hz hum. The ADC reads it 10 times a second. A 47 kΩ series resistor and two Schottky diodes (0.3 V) protect the pin if the wire touches 24 V. The same resistor with a 1 µF capacitor at the pin also filters the hum. The MCU allows 5 mA into a pin protection diode.
+
+```text
+                                          3.3 V
+                                            |
+                                          [D1]  Schottky
+                                            |
+  field wire ---------------[R1]------------+--------------------+------> ADC pin
+  1.2 V to 1.8 V,           47 kΩ           |                    |
+  fault 24 V                              [D2]  Schottky       [C1]  1 µF
+                                            |                    |
+                                           GND                  GND
+```
+
+**Given:**
+- Fault: 24 V; diode drop: 0.3 V; pin limit: 5 mA
+- Filter: $R = 47$ kΩ, $C = 1$ µF
+- Hum: 150 mV peak at 50 Hz; 10 readings a second
+
+**Find:** the diode current during the fault, the cutoff frequency, the hum left at the pin, and the time to follow a step to within 1 percent.
+
+<details>
+<summary>**Solution**</summary>
+
+<Steps>
+
+1. **Diode current during the fault.** D1 holds the pin at $3.3 + 0.3 = 3.6$ V:
+
+   $$I = \frac{24 - 3.6}{47{,}000} = 0.434\ \text{mA}$$ ✅
+
+2. **Cutoff frequency.**
+
+   $$f_c = \frac{1}{2\pi \times 47{,}000 \times 10^{-6}} = 3.39\ \text{Hz}$$ ✅
+
+3. **Hum left.**
+
+   $$V = \frac{150}{\sqrt{1 + (50/3.39)^2}} = 10.1\ \text{mV}$$ ✅
+
+4. **Time to follow a step.** $\tau = 47$ ms:
+
+   $$t = 4.6 \times 47 = 216\ \text{ms}$$ ✅
+
+5. **Answer and check.** <span data-check="0.434" data-unit="mA" data-label="Diode current during the fault" /> <span data-check="3.39" data-unit="Hz" data-label="Cutoff frequency" /> <span data-check="10.1" data-unit="mV" data-label="Hum left" /> <span data-check="216" data-unit="ms" data-label="Time to follow a step" /> The fault current is a tenth of the pin limit, and the 3.3 V rail must be able to take 0.43 mA back; a rail with almost no load can rise, so a small load or a Zener on the rail is wise. The hum is still 12 ADC steps: enough for a trend, not for a precise reading. On the [sensor signal bench](/learn/simulators/sensor-signal/), choose "The same probe with an RC filter" and set R to 47 kΩ: "Hum left after the filter" reads 10.1 mV and "Follows a step in" 0.22 s; go back to 100 kΩ and the hum halves again. ✅
+
+</Steps>
+
+</details>
+
 ## Course Summary
 
 <InArticleAd />
