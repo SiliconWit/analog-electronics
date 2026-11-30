@@ -389,6 +389,188 @@ Many audio signal generators work this way. It is difficult to build, because th
 - The watchdog timer, which resets an MCU whose program has stopped, runs from its own RC oscillator. That oscillator drifts, so leave margin in the watchdog timeout.
 </Card>
 
+## Engineering problems
+
+<InArticleAd />
+
+The problems time things on a monitored site: a warning beacon that must work even when the MCU does not, a pump run timer, the clock of a data logger, and a serial link.
+
+### Problem 1: A warning beacon that needs no program
+
+A pump house has a warning beacon that must flash about once a second whenever a high-level float switch closes, even if the controller has stopped. A 555 in astable mode on the 12 V supply does it.
+
+```text
+ +12 V o--+------------+-----------+
+          |            |           |
+        [RA] 4.7 kΩ   pin 8       pin 4
+          |          (VCC)       (RESET)
+          +----------- pin 7 (DISCHARGE)
+          |
+        [RB] ?
+          |
+          +----------- pin 6 (THRESHOLD)
+          +----------- pin 2 (TRIGGER)
+          |
+        [C1] 10 µF     pin 3 (OUT) --> beacon driver
+          |            pin 5 --[10nF]-- GND
+ GND   o--+----------- pin 1 (GND)
+```
+
+**Given:**
+- $R_A = 4.7$ kΩ, $C = 10$ µF; $R_B$ from the E12 values
+- Target: 1 Hz, duty near 50 percent
+
+**Find:** the exact $R_B$ for 1 Hz, the frequency and the duty cycle with the E12 value you choose, and the HIGH and LOW times.
+
+<details>
+<summary>**Solution**</summary>
+
+<Steps>
+
+1. **Exact $R_B$.** From $f = 1.44/((R_A + 2R_B)C)$:
+
+   $$R_A + 2R_B = \frac{1.44}{1 \times 10 \times 10^{-6}} = 144\ \text{k}\Omega, \qquad R_B = \frac{144 - 4.7}{2} = 69.65\ \text{k}\Omega$$ ✅
+
+2. **Choose 68 kΩ.**
+
+   $$f = \frac{1.44}{(4.7 + 136) \times 10^3 \times 10 \times 10^{-6}} = 1.02\ \text{Hz}$$ ✅
+
+3. **Duty cycle.**
+
+   $$D = \frac{4.7 + 68}{4.7 + 136} = 51.7\ \%$$ ✅
+
+4. **HIGH and LOW times.**
+
+   $$t_{H} = 0.693 \times 72.7 \times 10^3 \times 10^{-5} = 0.504\ \text{s}, \qquad t_{L} = 0.693 \times 68 \times 10^3 \times 10^{-5} = 0.471\ \text{s}$$ ✅
+
+5. **Answer and check.** <span data-check="69.65" data-unit="kΩ" data-label="Exact RB" /> <span data-check="1.02" data-unit="Hz" data-label="Frequency with 68 kΩ" /> <span data-check="51.7" data-unit="%" data-label="Duty cycle" /> <span data-check="0.504" data-unit="s" data-label="HIGH time" /> <span data-check="0.471" data-unit="s" data-label="LOW time" /> The sum, 0.975 s, agrees with $1/1.02$. A 10 µF electrolytic may be 20 percent off, so the beacon flashes between about 0.85 and 1.3 times a second, which is fine for a warning. ✅
+
+</Steps>
+
+</details>
+
+### Problem 2: A pump run timer
+
+When a low-level float switch triggers, a pump must run for about 30 seconds to refill a header tank, then stop. A 555 in monostable mode drives the pump relay.
+
+```text
+ +12 V o--+-----------+---------+
+          |           |         |
+        [R1] ?      pin 8     pin 4
+          |
+          +---------- pin 6 (THRESHOLD)
+          +---------- pin 7 (DISCHARGE)
+          |
+        [C1] 220 µF   pin 3 (OUT) --> pump relay driver
+          |           pin 5 --[10nF]-- GND
+ GND   o--+---------- pin 1
+
+ float switch pulls pin 2 (TRIGGER) LOW
+```
+
+**Given:**
+- $t = 1.1RC$; $C = 220$ µF, tolerance plus or minus 20 percent
+- Target: 30 s; $R$ from the E12 values
+
+**Find:** the exact resistor, the run time with the E12 value you choose, and the shortest and longest run times from the capacitor tolerance.
+
+<details>
+<summary>**Solution**</summary>
+
+<Steps>
+
+1. **Exact resistor.**
+
+   $$R = \frac{30}{1.1 \times 220 \times 10^{-6}} = 124\ \text{k}\Omega$$ ✅
+
+2. **Choose 120 kΩ.**
+
+   $$t = 1.1 \times 120{,}000 \times 220 \times 10^{-6} = 29.0\ \text{s}$$ ✅
+
+3. **Range from the tolerance.**
+
+   $$t_{min} = 0.8 \times 29.0 = 23.2\ \text{s}, \qquad t_{max} = 1.2 \times 29.0 = 34.8\ \text{s}$$ ✅
+
+4. **Answer and check.** <span data-check="124" data-unit="kΩ" data-label="Exact resistor" /> <span data-check="29.0" data-unit="s" data-label="Run time with 120 kΩ" /> <span data-check="23.2" data-unit="s" data-label="Shortest run time" /> <span data-check="34.8" data-unit="s" data-label="Longest run time" /> Measure the first run and trim with the resistor if the tank needs it. A large electrolytic also leaks: 1 µA of leakage through 120 kΩ is small, but an old part can leak much more and make the time longer or the timer never end. For long times use a smaller, better capacitor and a larger resistor, or the timer of an MCU. ✅
+
+</Steps>
+
+</details>
+
+### Problem 3: How often must the logger set its clock?
+
+A data logger in a cold room at 0 °C stamps every reading with the time from its 32.768 kHz crystal. Its crystal is within 20 ppm at 25 °C and runs slower by $0.034 \times \Delta T^2$ ppm away from 25 °C. The time must never be more than 5 s wrong. The logger can set its clock from the network.
+
+**Given:**
+- Crystal tolerance: 20 ppm; temperature: 0 °C, 25 °C from the best point
+- Largest time error allowed: 5 s
+- For comparison: an internal RC oscillator with 1 percent error
+
+**Find:** the worst drift of the crystal in seconds a day, the longest time between clock settings, the drift of the RC oscillator in seconds a day, and the time the RC clock takes to reach 5 s of error.
+
+<details>
+<summary>**Solution**</summary>
+
+<Steps>
+
+1. **Worst error of the crystal.** Both errors can be slow, so they add:
+
+   $$20 + 0.034 \times 25^2 = 20 + 21.25 = 41.25\ \text{ppm}$$ ✅
+
+2. **Drift a day.**
+
+   $$41.25 \times 10^{-6} \times 86{,}400 = 3.56\ \text{s per day}$$ ✅
+
+3. **Time between settings.**
+
+   $$\frac{5}{3.56} \times 24 = 33.7\ \text{h}$$ ✅
+
+4. **RC oscillator.** 1 percent of a day is 864 s, and 5 s of error comes after:
+
+   $$\frac{5}{0.01} = 500\ \text{s} = 8.33\ \text{min}$$ ✅
+
+5. **Answer and check.** <span data-check="3.56" data-unit="s" data-label="Crystal drift a day" /> <span data-check="33.7" data-unit="h" data-label="Longest time between settings" /> <span data-check="864" data-unit="s" data-label="RC drift a day" /> <span data-check="8.33" data-unit="min" data-label="RC time to 5 s error" /> Set the clock once a day and the logger stays within 3.6 s. The RC oscillator is no clock for time stamps: it is wrong by 5 s in eight minutes. A temperature compensated clock chip (2 ppm) would need setting only about once a month. ✅
+
+</Steps>
+
+</details>
+
+### Problem 4: The baud rate of a 16 MHz board
+
+An ATmega328P at 16 MHz talks to a radio modem at 115,200 baud. In normal mode the UART divides the clock by $16 \times (\text{UBRR} + 1)$, where UBRR is a whole number. In double speed mode (U2X) it divides by $8 \times (\text{UBRR} + 1)$. A link is safe when the total error is under about 2 percent.
+
+```text
+  +---------------+      +--------------------+      +-----------+
+  | crystal       |----->| divide by          |----->| UART      |
+  | 16 MHz        |      | 16 x (UBRR + 1)    |      | baud rate |
+  +---------------+      +--------------------+      +-----------+
+```
+
+**Given:**
+- Clock: 16 MHz; wanted baud: 115,200
+- Normal mode: divide by $16(\text{UBRR} + 1)$; U2X mode: divide by $8(\text{UBRR} + 1)$
+
+**Find:** the UBRR value and the baud error in normal mode, and the UBRR value and the baud error in U2X mode.
+
+<details>
+<summary>**Solution**</summary>
+
+<Steps>
+
+1. **Normal mode.** The exact value is $16 \times 10^6 / (16 \times 115{,}200) - 1 = 7.68$, so UBRR = 8:
+
+   $$\text{baud} = \frac{16 \times 10^6}{16 \times 9} = 111{,}111, \qquad \text{error} = \frac{111{,}111}{115{,}200} - 1 = -3.5\ \%$$ ✅
+
+2. **U2X mode.** The exact value is $16 \times 10^6 / (8 \times 115{,}200) - 1 = 16.36$, so UBRR = 16:
+
+   $$\text{baud} = \frac{16 \times 10^6}{8 \times 17} = 117{,}647, \qquad \text{error} = +2.1\ \%$$ ✅
+
+3. **Answer and check.** <span data-check="8" data-unit="" data-label="UBRR, normal mode" data-tol="0" /> <span data-check="-3.5" data-unit="%" data-label="Error, normal mode" data-tol="0.1" /> <span data-check="16" data-unit="" data-label="UBRR, U2X mode" data-tol="0" /> <span data-check="2.1" data-unit="%" data-label="Error, U2X mode" data-tol="0.1" /> At minus 3.5 percent the link fails now and then, which looks like a radio fault. U2X brings the error to 2.1 percent, at the edge. The real cure is a slower rate (57,600 baud in U2X mode gives 0.8 percent; 38,400 gives 0.2 percent) or a crystal of 14.7456 MHz, which divides exactly. In code: `UCSR0A |= (1 << U2X0); UBRR0 = 16;` ✅
+
+</Steps>
+
+</details>
+
 ## Summary
 
 <InArticleAd />
