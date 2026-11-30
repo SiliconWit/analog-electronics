@@ -416,6 +416,190 @@ A supply that looks good at switch-on can sag or overheat under a real load, and
 - On a board with analog circuits (sensors, op-amps) and digital circuits (MCU, communication), the analog part often has its own LDO, which keeps the digital switching noise away from it.
 </Card>
 
+## Engineering problems
+
+<InArticleAd />
+
+The problems are the supply decisions of monitoring nodes: battery life, a 24 V panel, a clean ADC reference, and the capacitors beside a radio.
+
+### Problem 1: The regulator that empties the battery
+
+A WiFi node wakes every 10 minutes, measures and sends for 4 s at 120 mA, and sleeps at 15 µA. It runs from one 3000 mAh lithium-ion cell, of which 80 percent is used. Two LDOs are compared: an AMS1117 with a quiescent current of 5 mA, and a low-power LDO with 4 µA.
+
+```text
+  +-----------+      +-----------+      +---------------------------+
+  | Li-ion    |----->| LDO 3.3 V |----->| node: 120 mA for 4 s,     |
+  | 3000 mAh  |      | Iq ?      |      | 15 µA asleep, every 10 min|
+  +-----------+      +-----------+      +---------------------------+
+```
+
+**Given:**
+- Awake: 120 mA for 4 s in every 600 s; asleep: 15 µA
+- Usable capacity: $0.8 \times 3000 = 2400$ mAh
+- LDO quiescent current: 5 mA or 4 µA, all the time
+
+**Find:** the average current of the node alone, the average current and the battery life in days with each LDO.
+
+<details>
+<summary>**Solution**</summary>
+
+<Steps>
+
+1. **Average current of the node.**
+
+   $$I_{node} = \frac{4 \times 120 + 596 \times 0.015}{600} = 0.815\ \text{mA}$$ ✅
+
+2. **With the 5 mA LDO.**
+
+   $$I = 0.815 + 5 = 5.815\ \text{mA}, \qquad t = \frac{2400}{5.815} = 413\ \text{h} = 17.2\ \text{days}$$ ✅
+
+3. **With the 4 µA LDO.**
+
+   $$I = 0.815 + 0.004 = 0.819\ \text{mA}, \qquad t = \frac{2400}{0.819} = 2931\ \text{h} = 122\ \text{days}$$ ✅
+
+4. **Answer and check.** <span data-check="0.815" data-unit="mA" data-label="Average node current" /> <span data-check="5.815" data-unit="mA" data-label="Average current, 5 mA LDO" /> <span data-check="17.2" data-unit="days" data-label="Battery life, 5 mA LDO" /> <span data-check="0.819" data-unit="mA" data-label="Average current, 4 µA LDO" /> <span data-check="122" data-unit="days" data-label="Battery life, 4 µA LDO" /> The quiescent current of the AMS1117 is six times the whole node, and it costs 105 days of battery. On a sleeping node, the regulator's own current is often the largest load. The AMS1117 also needs about 1.1 V of dropout, more than a lithium-ion cell can give above 3.3 V. ✅
+
+</Steps>
+
+</details>
+
+### Problem 2: 3.3 V from a 24 V panel supply
+
+A sensor node in a control panel takes 80 mA at 3.3 V. The panel has 24 V. The first idea is a linear regulator in SOT-223 (135 °C/W to the air); the second is a small buck module with 85 percent efficiency. The panel inside reaches 40 °C.
+
+```text
+  +------------+      +-------------------+      +-------------------+
+  | 24 V panel |----->| regulator         |----->| sensor node       |
+  | supply     |      | linear or buck    |      | 3.3 V, 80 mA      |
+  +------------+      +-------------------+      +-------------------+
+```
+
+**Given:**
+- Load: 3.3 V, 80 mA; input 24 V; panel air 40 °C
+- Linear: SOT-223, 135 °C/W; junction limit 125 °C
+- Buck: 85 percent efficient
+
+**Find:** the heat in the linear regulator, its junction temperature, the input current of the buck, and the heat in the buck.
+
+<details>
+<summary>**Solution**</summary>
+
+<Steps>
+
+1. **Heat in the linear regulator.**
+
+   $$P = (24 - 3.3) \times 0.080 = 1.656\ \text{W}$$ ✅
+
+2. **Junction temperature.**
+
+   $$T_J = 40 + 1.656 \times 135 = 264\ ^\circ\text{C}$$ ✅
+
+3. **Buck input current.** The output power is $3.3 \times 0.08 = 0.264$ W, so the input power is $0.264/0.85 = 0.311$ W:
+
+   $$I_{in} = \frac{0.311}{24} = 12.9\ \text{mA}$$ ✅
+
+4. **Heat in the buck.**
+
+   $$P = 0.311 - 0.264 = 46.6\ \text{mW}$$ ✅
+
+5. **Answer and check.** <span data-check="1.656" data-unit="W" data-label="Heat in the linear regulator" /> <span data-check="264" data-unit="°C" data-label="Junction temperature" /> <span data-check="12.9" data-unit="mA" data-label="Buck input current" /> <span data-check="46.6" data-unit="mW" data-label="Heat in the buck" /> The linear regulator would pass its limit by more than 100 °C (and an LM1117 is rated for only 15 V in). The buck takes 12.9 mA from the 24 V supply where the linear part takes the full 80 mA. ✅
+
+</Steps>
+
+</details>
+
+### Problem 3: A clean reference for the ADC
+
+A board makes 5 V with a buck converter switching at 500 kHz, with 30 mV peak to peak of ripple. The 12-bit ADC uses the 3.3 V rail as its reference. An LDO makes the 3.3 V from the 5 V. Its rejection is 75 dB at 120 Hz but only 30 dB at 500 kHz.
+
+```text
+  +-----------+      +-------------+      +-------------+      +-----------+
+  | buck 5 V  |----->| 30 mV p-p   |----->| LDO 3.3 V   |----->| ADC       |
+  | 500 kHz   |      | ripple      |      | PSRR 30 dB  |      | reference |
+  +-----------+      +-------------+      | at 500 kHz  |      +-----------+
+                                          +-------------+
+```
+
+**Given:**
+- Buck ripple: 30 mV peak to peak at 500 kHz
+- ADC: 12 bits, 3.3 V reference
+- LDO rejection at 500 kHz: 30 dB
+
+**Find:** one ADC step, the ripple in ADC steps if the ADC reference came straight from a buck at 3.3 V with the same ripple, the factor by which the LDO reduces the ripple, and the ripple left after the LDO in mV and in steps.
+
+<details>
+<summary>**Solution**</summary>
+
+<Steps>
+
+1. **One ADC step.**
+
+   $$1\ \text{LSB} = \frac{3.3}{4096} = 0.806\ \text{mV}$$ ✅
+
+2. **Ripple straight from a buck.**
+
+   $$\frac{30}{0.806} = 37.2\ \text{steps}$$ ✅
+
+3. **Factor of the LDO.**
+
+   $$10^{30/20} = 31.6$$ ✅
+
+4. **Ripple left.**
+
+   $$\frac{30}{31.6} = 0.949\ \text{mV} = 1.18\ \text{steps}$$ ✅
+
+5. **Answer and check.** <span data-check="0.806" data-unit="mV" data-label="One ADC step" /> <span data-check="37.2" data-unit="steps" data-label="Ripple without the LDO" /> <span data-check="31.6" data-unit="" data-label="Reduction by the LDO" /> <span data-check="0.949" data-unit="mV" data-label="Ripple after the LDO" /> <span data-check="1.18" data-unit="steps" data-label="Ripple after the LDO, in steps" /> The LDO helps a lot, but it is weaker at 500 kHz than at 120 Hz, and 1.2 steps of ripple is still more than the noise you want. A ferrite bead and a 10 µF capacitor before the LDO, or a separate reference chip, take it below one step. ✅
+
+</Steps>
+
+</details>
+
+### Problem 4: Capacitors beside a radio
+
+A radio module on a node starts to transmit and its current rises by 100 mA in 10 ns. The LDO is 30 mm away; the track has about 20 nH of inductance. A 100 nF ceramic sits at the radio pins and a 10 µF ceramic nearby. The radio resets if its supply falls by more than 50 mV.
+
+```text
+  LDO 3.3 V ---- 30 mm track, 20 nH ----+---------------+-----> radio VDD
+                                        |               |
+                                      [C1]  10 µF     [C2]  100 nF
+                                        |               |
+                                       GND             GND
+```
+
+**Given:**
+- Current step: 100 mA in 10 ns; track: 20 nH
+- Local capacitors: 100 nF at the pins, 10 µF nearby
+- Largest dip allowed: 50 mV
+
+**Find:** the dip with no capacitors, the dip when the 100 nF supplies the 10 ns edge, the time the 100 nF alone can supply 100 mA before the dip reaches 50 mV, and the same time for the 10 µF.
+
+<details>
+<summary>**Solution**</summary>
+
+<Steps>
+
+1. **Dip with no capacitors.**
+
+   $$V = L\frac{dI}{dt} = 20 \times 10^{-9} \times \frac{0.1}{10 \times 10^{-9}} = 0.2\ \text{V}$$ ✅
+
+2. **Dip with the 100 nF.** The capacitor gives the charge of the edge:
+
+   $$\Delta V = \frac{I t}{C} = \frac{0.1 \times 10 \times 10^{-9}}{100 \times 10^{-9}} = 10\ \text{mV}$$ ✅
+
+3. **Time for the 100 nF.**
+
+   $$t = \frac{C\,\Delta V}{I} = \frac{100 \times 10^{-9} \times 0.05}{0.1} = 50\ \text{ns}$$ ✅
+
+4. **Time for the 10 µF.**
+
+   $$t = \frac{10 \times 10^{-6} \times 0.05}{0.1} = 5\ \mu\text{s}$$ ✅
+
+5. **Answer and check.** <span data-check="0.2" data-unit="V" data-label="Dip with no capacitors" /> <span data-check="10" data-unit="mV" data-label="Dip with 100 nF" /> <span data-check="50" data-unit="ns" data-label="Time for 100 nF" /> <span data-check="5" data-unit="µs" data-label="Time for 10 µF" /> Without capacitors a 0.2 V dip resets the radio. The 100 nF takes the first nanoseconds, the 10 µF the next microseconds, and by then the LDO has answered through the track. Each capacitor covers a different time, which is why boards use several sizes. ✅
+
+</Steps>
+
+</details>
+
 ## Summary
 
 <InArticleAd />
