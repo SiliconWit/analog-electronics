@@ -368,6 +368,146 @@ Without decoupling capacitors, supply noise can cause random resets and wrong AD
 - Timing. The 555 timer chip uses an RC time constant to set its frequency.
 </Card>
 
+## Practice problems
+
+Each problem uses the RC time constant, the charging equation, energy in a capacitor, and capacitors in series and parallel on a real device.
+
+### Problem 1: The spark at a motor driver connector
+
+A 24 V battery feeds the motor driver of a gate opener. The driver has a 1000 µF bulk capacitor at its input. The wires, the connector and the capacitor together have only 0.15 Ω, and the connector sparks each time the battery is connected. The fix is a precharge resistor that charges the capacitor first, and a contact that bypasses the resistor once the capacitor is nearly full.
+
+**Given:**
+- Battery: 24 V; bulk capacitor: 1000 µF, empty at the start
+- Resistance of wires, connector and capacitor: 0.15 Ω
+- Precharge resistor: 22 Ω (an E12 value)
+- The bypass contact closes when the capacitor is within 1 V of the battery
+
+**Find:** the peak current and the time constant without the resistor, the energy lost in the resistance as the capacitor charges, the peak current and the time constant with 22 Ω, the time to reach 23 V, and the current when the bypass contact closes.
+
+<details>
+<summary>**Solution**</summary>
+
+<Steps>
+
+1. **Without the resistor.** At the first instant the empty capacitor has 0 V, so the whole 24 V is across 0.15 Ω:
+
+   $$I_{pk} = \frac{24}{0.15} = 160\ \text{A}, \qquad \tau = 0.15 \times 1000\ \mu\text{F} = 0.15\ \text{ms}$$ ✅
+
+2. **Energy lost in the resistance.** When a capacitor charges from empty through any resistance, that resistance turns into heat the same energy that the capacitor stores:
+
+   $$E = \frac{1}{2} C V^2 = \frac{1}{2} \times 1000 \times 10^{-6} \times 24^2 = 0.288\ \text{J}$$
+
+   Without the resistor, the 0.15 Ω of the connector takes most of it in well under a millisecond. That is the spark. ✅
+
+3. **With 22 Ω.**
+
+   $$I_{pk} = \frac{24}{22} = 1.091\ \text{A}, \qquad \tau = 22 \times 1000\ \mu\text{F} = 22\ \text{ms}$$
+
+   The 0.288 J now goes into the resistor, with a peak power of $24^2 / 22 = 26.2$ W for a few milliseconds. Choose a resistor rated for pulses. ✅
+
+4. **Time to reach 23 V.** From the charging equation, $24 - V_C = 24\, e^{-t/\tau}$ must fall to 1 V:
+
+   $$t = \tau \ln\frac{24}{1} = 22 \times 3.178 = 69.9\ \text{ms}$$
+
+   A simulation of the RC circuit gives the same 69.9 ms. ✅
+
+5. **Current when the bypass contact closes.** Only 1 V is left across the 0.15 Ω path:
+
+   $$I = \frac{1}{0.15} = 6.67\ \text{A}$$ ✅
+
+6. **Answer and check.** <span data-check="160" data-unit="A" data-label="Peak current without resistor" /> <span data-check="0.15" data-unit="ms" data-label="Time constant without resistor" /> <span data-check="0.288" data-unit="J" data-label="Energy lost in charging" /> <span data-check="1.091" data-unit="A" data-label="Peak current with 22 Ω" /> <span data-check="22" data-unit="ms" data-label="Time constant with 22 Ω" /> <span data-check="69.9" data-unit="ms" data-label="Time to reach 23 V" /> <span data-check="6.67" data-unit="A" data-label="Current at bypass" /> The 22 Ω resistor cuts the first current from 160 A to 1.091 A, and the bypass contact can close after about 70 ms. Check: 70 ms is about 3.2 time constants, and the table of the charging curve puts 3τ at 95 percent, near 23 V out of 24 V. A 6.67 A pulse at the bypass is far below the 160 A spark. ✅
+
+</Steps>
+
+</details>
+
+### Problem 2: A capacitive probe for a water tank
+
+A water tank at a school has a capacitive level probe, 1 m long. Its capacitance rises in a straight line from 100 pF when the tank is empty to 400 pF when the probe is fully under water. The MCU charges the probe from 3.3 V through 1 MΩ and counts the time until the Schmitt trigger input sees 2.0 V. The timer counts at 8 MHz.
+
+**Given:**
+- Probe: 100 pF empty, 400 pF full, straight line in between, 1 m long
+- Charge resistor: 1 MΩ from a 3.3 V pin; the probe starts empty of charge
+- Schmitt trigger rising threshold: 2.0 V
+- Timer clock: 8 MHz
+- Present reading: 1800 counts
+
+**Find:** the charge time and the count for an empty and a full tank, the counts for each picofarad, and the water level for 1800 counts.
+
+<details>
+<summary>**Solution**</summary>
+
+<Steps>
+
+1. **Time to reach the threshold.** From $V_C = V_0 (1 - e^{-t/\tau})$:
+
+   $$t = RC \ln\frac{3.3}{3.3 - 2.0} = RC \times 0.9316$$ ✅
+
+2. **Empty tank.**
+
+   $$t = 10^6 \times 100 \times 10^{-12} \times 0.9316 = 93.16\ \mu\text{s}, \qquad 93.16\ \mu\text{s} \times 8\ \text{MHz} = 745\ \text{counts}$$ ✅
+
+3. **Full tank.**
+
+   $$t = 10^6 \times 400 \times 10^{-12} \times 0.9316 = 372.62\ \mu\text{s}, \qquad 2981\ \text{counts}$$ ✅
+
+4. **Counts for each picofarad.**
+
+   $$10^6 \times 10^{-12} \times 0.9316 \times 8 \times 10^6 = 7.452\ \text{counts per pF}$$ ✅
+
+5. **Level for 1800 counts.**
+
+   $$C = \frac{1800}{7.452} = 241.5\ \text{pF}, \qquad h = \frac{241.5 - 100}{400 - 100} \times 1\ \text{m} = 0.472\ \text{m}$$ ✅
+
+6. **Answer and check.** <span data-check="93.16" data-unit="µs" data-label="Charge time, empty" /> <span data-check="745" data-unit="" data-tol="1" data-label="Count, empty" /> <span data-check="372.62" data-unit="µs" data-label="Charge time, full" /> <span data-check="2981" data-unit="" data-tol="1" data-label="Count, full" /> <span data-check="7.452" data-unit="" data-label="Counts for each pF" /> <span data-check="0.472" data-unit="m" data-label="Level for 1800 counts" /> The tank holds 0.472 m of water, a little under half. Check: 1800 counts lies between 745 and 2981, and a little under halfway. Discharge the probe to 0 V before each reading, or the count starts from a partly charged probe and is too short. ✅
+
+</Steps>
+
+</details>
+
+### Problem 3: Two capacitors in series on a 48 V solar bus
+
+A solar site has a 48 V battery bus that reaches 58 V while it charges. The input of a monitoring node on that bus needs at least 100 µF rated for 63 V or more. The store has only 220 µF capacitors rated for 35 V, so two are joined in series, each with a 100 kΩ balancing resistor across it.
+
+**Given:**
+- Bus: 48 V nominal, up to 58 V while charging
+- Capacitors: 220 µF, 35 V each, two in series
+- Leakage current: up to 5 µA in one capacitor and 20 µA in the other (worst case)
+- Balancing resistors: 100 kΩ across each capacitor
+
+**Find:** the total capacitance and voltage rating, the energy stored at 48 V, the voltage on each capacitor at 58 V with the worst leakage, the power in one balancing resistor, and the charge the resistors take from the battery each day at 48 V.
+
+<details>
+<summary>**Solution**</summary>
+
+<Steps>
+
+1. **Total capacitance and rating.** Two equal capacitors in series give half the value; their ratings add:
+
+   $$C = \frac{220}{2} = 110\ \mu\text{F}, \qquad 35 + 35 = 70\ \text{V}$$ ✅
+
+2. **Energy stored at 48 V.**
+
+   $$E = \frac{1}{2} \times 110 \times 10^{-6} \times 48^2 = 0.127\ \text{J}$$ ✅
+
+3. **Voltage on each capacitor.** The same current must flow through the top pair and the bottom pair (capacitor and resistor side by side). With $V_t + V_b = 58$:
+
+   $$\frac{V_t}{100\ \text{k}\Omega} + 5\ \mu\text{A} = \frac{V_b}{100\ \text{k}\Omega} + 20\ \mu\text{A} \quad\Rightarrow\quad V_t - V_b = 1.5\ \text{V}$$
+
+   $$V_t = 29.75\ \text{V}, \qquad V_b = 28.25\ \text{V}$$ ✅
+
+4. **Power in a balancing resistor.** $29.75^2 / 100\ \text{k}\Omega = 8.85$ mW. ✅
+
+5. **Charge taken each day.** At 48 V the two resistors in series take
+
+   $$I = \frac{48}{200\ \text{k}\Omega} = 0.24\ \text{mA}, \qquad 0.24\ \text{mA} \times 24\ \text{h} = 5.76\ \text{mAh a day}$$ ✅
+
+6. **Answer and check.** <span data-check="110" data-unit="µF" data-label="Total capacitance" /> <span data-check="70" data-unit="V" data-label="Voltage rating" /> <span data-check="0.127" data-unit="J" data-label="Energy at 48 V" /> <span data-check="29.75" data-unit="V" data-label="Top capacitor at 58 V" /> <span data-check="28.25" data-unit="V" data-label="Bottom capacitor at 58 V" /> <span data-check="8.85" data-unit="mW" data-label="Power in one balancing resistor" /> <span data-check="5.76" data-unit="mAh" data-label="Charge taken each day" /> The pair gives 110 µF and 70 V, and neither capacitor goes above 29.75 V, well below its 35 V rating. Check: without the resistors only the leakage sets the split, and the capacitor that leaks less can take most of the 58 V and fail. A 0.25 W resistor is far above 8.85 mW, and 5.76 mAh a day is small for a battery bank of 100 Ah or more. ✅
+
+</Steps>
+
+</details>
+
 ## Engineering problems
 
 <InArticleAd />
