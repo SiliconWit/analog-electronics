@@ -350,6 +350,146 @@ A microcontroller (MCU) is a small computer on one chip. Its GPIO pins (general 
 - Small surface-mount resistors have lower power ratings, typically 1/16 W for size 0402, 1/10 W for 0603 and 1/8 W for 0805, so the size must match the power. The 60 mW LED resistor fits an 0603 part; it would be close to the limit of an 0402.
 </Card>
 
+## Practice problems
+
+Each problem uses Ohm's law, Kirchhoff's voltage and current laws, resistors in series and parallel, and power in a resistor on a real site.
+
+### Problem 1: The cable to a borehole valve
+
+A borehole pump controller opens a 12 V solenoid valve that is 120 m away. The valve coil takes 0.5 A at 12 V, and it needs at least 85 percent of 12 V to open every time. The installer has a roll of 0.75 mm² two-core copper cable.
+
+**Given:**
+- Supply: 12 V at the controller
+- Valve coil: 0.5 A at 12 V, needs at least 10.2 V (85 percent)
+- Cable length: 120 m, so the current flows through 240 m of copper (out and back)
+- Copper: 0.0172 Ω for 1 m of wire with 1 mm² of cross section
+- Standard cable sizes: 0.75, 1.0, 1.5, 2.5 mm²
+
+**Find:** the coil resistance, the loop resistance and the voltage at the valve with 0.75 mm² cable, the largest loop resistance the valve accepts, and the cable size to buy.
+
+<details>
+<summary>**Solution**</summary>
+
+<Steps>
+
+1. **Coil resistance.** Ohm's law:
+
+   $$R_c = \frac{12}{0.5} = 24\ \Omega$$ ✅
+
+2. **Loop resistance with 0.75 mm².** The two cores are in series with the coil:
+
+   $$R_w = \frac{0.0172 \times 240}{0.75} = 5.504\ \Omega$$ ✅
+
+3. **Voltage at the valve.** The current is the same in every part of the series loop:
+
+   $$I = \frac{12}{24 + 5.504} = 0.4067\ \text{A}, \qquad V_{valve} = 0.4067 \times 24 = 9.761\ \text{V}$$
+
+   That is 81.3 percent, below the 10.2 V the valve needs. The cable heats with $0.4067^2 \times 5.504 = 0.910$ W. ✅
+
+4. **Largest loop resistance.** The coil and the cable form a voltage divider. The coil must keep 10.2 V of the 12 V:
+
+   $$R_{w,max} = 24 \times \left(\frac{12}{10.2} - 1\right) = 4.235\ \Omega$$
+
+   That needs a cross section of at least $0.0172 \times 240 / 4.235 = 0.975$ mm². ✅
+
+5. **Cable to buy.** 1.0 mm² gives a loop of 4.128 Ω and 10.239 V at the valve, only 0.039 V above the limit. 1.5 mm² gives 2.752 Ω and 10.766 V, a margin of 0.566 V. ✅
+
+6. **Answer and check.** <span data-check="24" data-unit="Ω" data-label="Coil resistance" /> <span data-check="5.504" data-unit="Ω" data-label="Loop resistance, 0.75 mm²" /> <span data-check="9.761" data-unit="V" data-label="Voltage at the valve, 0.75 mm²" /> <span data-check="4.235" data-unit="Ω" data-label="Largest loop resistance" /> <span data-check="1.5" data-unit="mm²" data-label="Cable size to buy" /> Buy 1.5 mm² cable. The 0.75 mm² cable leaves the valve with 9.761 V, and it may not open. Check: by Kirchhoff's voltage law the drops must add to the supply. With 1.5 mm², 10.766 V on the coil plus $0.4486 \times 2.752 = 1.234$ V on the cable gives 12.0 V. A supply a little low, or a hot coil with more resistance, would use the 1.0 mm² margin at once. ✅
+
+</Steps>
+
+</details>
+
+### Problem 2: Pull-up resistors on a shared sensor bus
+
+A cold room monitor has an I2C bus on 3.3 V. Three small sensor boards share the same two wires. Each board has its own 4.7 kΩ pull-up resistor on each line, so the three pull-ups are in parallel.
+
+**Given:**
+- Supply: 3.3 V
+- Pull-up on each board: 4.7 kΩ, three boards on the bus
+- A device that pulls the line low holds it at 0.4 V
+- Standard I2C limit: a device must sink no more than 3 mA at 0.4 V
+
+**Find:** the combined pull-up resistance, the current a device sinks when it pulls the line low, and the largest number of these boards the bus can carry.
+
+<details>
+<summary>**Solution**</summary>
+
+<Steps>
+
+1. **Combined pull-up.** Three equal resistors in parallel:
+
+   $$R_p = \frac{4.7\ \text{k}\Omega}{3} = 1.567\ \text{k}\Omega$$ ✅
+
+2. **Current when the line is low.** The resistors hold 3.3 V minus 0.4 V:
+
+   $$I = \frac{3.3 - 0.4}{1567} = 1.851\ \text{mA}$$
+
+   By Kirchhoff's current law, the device that pulls low takes the sum of the three pull-up currents, 0.617 mA each. ✅
+
+3. **Smallest pull-up allowed.**
+
+   $$R_{min} = \frac{3.3 - 0.4}{3\ \text{mA}} = 966.7\ \Omega$$ ✅
+
+4. **Largest number of boards.** Each board adds 4.7 kΩ in parallel:
+
+   $$n \leq \frac{4700}{966.7} = 4.86$$
+
+   So four boards (1.175 kΩ, 2.468 mA) are allowed, and a fifth board (940 Ω, 3.085 mA) is too many. ✅
+
+5. **Answer and check.** <span data-check="1.567" data-unit="kΩ" data-label="Combined pull-up" /> <span data-check="1.851" data-unit="mA" data-label="Sink current, three boards" /> <span data-check="966.7" data-unit="Ω" data-label="Smallest pull-up allowed" /> <span data-check="4" data-unit="" data-tol="0" data-label="Largest number of boards" /> Three boards are fine at 1.851 mA. Check: parallel resistance is always below the smallest resistor, and here it is a third of it. If a fifth board is needed, remove the pull-ups from some boards so that only one or two remain on the bus. ✅
+
+</Steps>
+
+</details>
+
+### Problem 3: The pump that moves a temperature reading
+
+A control panel on a farm reads a pipe temperature with an analog sensor that gives 0.5 V at 0 °C and 10 mV for each degree. The MCU ground is at the battery negative. The sensor and a 3 A pump sit at the far end of the panel and share one ground wire of 0.1 Ω back to the battery negative. The reading jumps every time the pump starts.
+
+**Given:**
+- Sensor: $V = 0.5 + 0.010\,T$ volts, with $T$ in °C; it draws 50 µA
+- Shared ground wire: 0.1 Ω
+- Pump current: 3 A
+- True pipe temperature: 25 °C
+
+**Find:** the voltage across the shared ground wire when the pump runs, the voltage the MCU measures and the temperature it shows, the power in the shared wire, and the error if the sensor has its own ground wire of 0.1 Ω.
+
+<details>
+<summary>**Solution**</summary>
+
+<Steps>
+
+1. **Voltage across the shared wire.** Ohm's law with the pump current:
+
+   $$V_g = 3 \times 0.1 = 0.300\ \text{V}$$
+
+   The sensor ground now sits 0.300 V above the MCU ground. ✅
+
+2. **What the MCU measures.** By Kirchhoff's voltage law, the voltage at the MCU pin is the sensor output plus the ground shift:
+
+   $$V_{sensor} = 0.5 + 0.010 \times 25 = 0.750\ \text{V}, \qquad V_{pin} = 0.750 + 0.300 = 1.050\ \text{V}$$ ✅
+
+3. **Temperature shown.**
+
+   $$T = \frac{1.050 - 0.5}{0.010} = 55\ ^\circ\text{C}$$
+
+   The error is 30 °C, and it appears only while the pump runs. ✅
+
+4. **Power in the shared wire.** $P = 3^2 \times 0.1 = 0.9$ W. ✅
+
+5. **With its own ground wire.** Only the sensor current flows in it:
+
+   $$V_g = 50\ \mu\text{A} \times 0.1\ \Omega = 5\ \mu\text{V}$$
+
+   That is an error of 0.5 thousandths of a degree. ✅
+
+6. **Answer and check.** <span data-check="0.300" data-unit="V" data-label="Voltage across shared wire" /> <span data-check="1.050" data-unit="V" data-label="Voltage at the MCU pin" /> <span data-check="55" data-unit="°C" data-label="Temperature shown" /> <span data-check="0.9" data-unit="W" data-label="Power in shared wire" /> <span data-check="5" data-unit="µV" data-label="Offset with own ground wire" /> The MCU shows 55 °C for a pipe at 25 °C while the pump runs. Give the sensor its own ground wire back to the MCU ground, and the error falls to 5 µV. Check: the 0.1 Ω wire is correct for a 3 A pump, but any current in a ground wire becomes a voltage that adds to the signal. Large currents and small signals need separate return wires. ✅
+
+</Steps>
+
+</details>
+
 ## Engineering problems
 
 <InArticleAd />
