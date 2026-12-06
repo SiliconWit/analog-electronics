@@ -416,6 +416,130 @@ A supply that looks good at switch-on can sag or overheat under a real load, and
 - On a board with analog circuits (sensors, op-amps) and digital circuits (MCU, communication), the analog part often has its own LDO, which keeps the digital switching noise away from it.
 </Card>
 
+## Practice problems
+
+Each problem uses the duty cycle of a switching regulator, the inductor equation $V = L\, dI/dt$, conservation of power, and a capacitor that supplies a short burst of current.
+
+### Problem 1: The inductor of a buck converter for a solar site camera
+
+A security camera at a solar site takes 1.5 A at 5 V. Its supply is the 12 V site battery, which reaches 14.4 V while it charges. A buck converter switching at 500 kHz makes the 5 V. The inductor current rises and falls a little in each cycle, and the design target is a ripple of about 30 percent of the load current.
+
+**Given:**
+- Input: 12 V nominal, 14.4 V highest; output: 5 V, 1.5 A
+- Switching frequency: 500 kHz; efficiency: 90 percent
+- While the switch is on, the inductor has $V_{in} - V_{out}$ across it for a time $D / f$, so $\Delta I = \dfrac{(V_{in} - V_{out}) D}{L f}$
+- Standard inductor values: 10, 15, 22 µH (E6)
+
+**Find:** the duty cycle at 12 V and at 14.4 V, the inductance for 30 percent ripple at the worst input, the E6 value with its ripple and peak current, the input current at 12 V, and the heat compared with a linear regulator.
+
+<details>
+<summary>**Solution**</summary>
+
+<Steps>
+
+1. **Duty cycle.** $D = V_{out} / V_{in}$:
+
+   $$D_{12} = \frac{5}{12} = 0.417, \qquad D_{14.4} = \frac{5}{14.4} = 0.347$$ ✅
+
+2. **Inductance for 30 percent ripple.** The ripple is largest at the highest input:
+
+   $$L = \frac{(14.4 - 5) \times 0.347}{0.3 \times 1.5 \times 500\ \text{kHz}} = 14.5\ \mu\text{H}$$ ✅
+
+3. **E6 value.** 15 µH. At 14.4 V the ripple is
+
+   $$\Delta I = \frac{9.4 \times 0.347}{15\ \mu\text{H} \times 500\ \text{kHz}} = 0.435\ \text{A}$$
+
+   which is 29 percent, and the peak inductor current is $1.5 + 0.435/2 = 1.718$ A. With 10 µH the ripple would be 0.653 A. ✅
+
+4. **Input current at 12 V.** Power in equals power out divided by the efficiency:
+
+   $$I_{in} = \frac{5 \times 1.5}{0.9 \times 12} = 0.694\ \text{A}$$
+
+   The converter turns $8.33 - 7.5 = 0.833$ W into heat. ✅
+
+5. **Linear regulator for comparison.** $(12 - 5) \times 1.5 = 10.5$ W of heat, at an efficiency of $5/12 = 41.7$ percent. ✅
+
+6. **Answer and check.** <span data-check="0.417" data-unit="" data-label="Duty cycle at 12 V" /> <span data-check="0.347" data-unit="" data-label="Duty cycle at 14.4 V" /> <span data-check="14.5" data-unit="µH" data-label="Inductance for 30 percent ripple" /> <span data-check="15" data-unit="µH" data-tol="0" data-label="E6 inductor" /> <span data-check="0.435" data-unit="A" data-label="Ripple at 14.4 V" /> <span data-check="1.718" data-unit="A" data-label="Peak inductor current" /> <span data-check="0.694" data-unit="A" data-label="Input current at 12 V" /> <span data-check="0.833" data-unit="W" data-label="Heat in the buck" /> Use a 15 µH inductor rated for at least 2 A without saturation. The buck takes only 0.694 A from the battery to give 1.5 A to the camera. Check: a buck gives more current than it takes, because it lowers the voltage, and the linear regulator would waste more than twelve times the heat. ✅
+
+</Steps>
+
+</details>
+
+### Problem 2: A 5 V sensor on one lithium-ion cell
+
+A handheld gas detector uses a sensor module that needs 5 V at 200 mA. Its battery is one lithium-ion cell, 4.2 V when full and 3.0 V when empty. No linear regulator can make 5 V from a lower voltage, so a boost converter with 88 percent efficiency is used.
+
+**Given:**
+- Cell: 4.2 V full, 3.7 V nominal, 3.0 V empty
+- Output: 5 V, 200 mA; efficiency: 88 percent
+- Boost duty cycle: $D = 1 - V_{in} / V_{out}$
+
+**Find:** the duty cycle and the cell current at 4.2 V, 3.7 V and 3.0 V, and the heat in the converter.
+
+<details>
+<summary>**Solution**</summary>
+
+<Steps>
+
+1. **Duty cycle.**
+
+   $$D_{4.2} = 1 - \frac{4.2}{5} = 0.16, \qquad D_{3.7} = 0.26, \qquad D_{3.0} = 0.40$$ ✅
+
+2. **Output power and input power.** $P_{out} = 5 \times 0.2 = 1.0$ W, so $P_{in} = 1.0 / 0.88 = 1.136$ W. ✅
+
+3. **Cell current.**
+
+   $$I_{4.2} = \frac{1.136}{4.2} = 0.271\ \text{A}, \qquad I_{3.7} = 0.307\ \text{A}, \qquad I_{3.0} = 0.379\ \text{A}$$ ✅
+
+4. **Heat in the converter.** $1.136 - 1.0 = 0.136$ W. ✅
+
+5. **Answer and check.** <span data-check="0.16" data-unit="" data-label="Duty cycle at 4.2 V" /> <span data-check="0.26" data-unit="" data-label="Duty cycle at 3.7 V" /> <span data-check="0.40" data-unit="" data-label="Duty cycle at 3.0 V" /> <span data-check="0.271" data-unit="A" data-label="Cell current at 4.2 V" /> <span data-check="0.307" data-unit="A" data-label="Cell current at 3.7 V" /> <span data-check="0.379" data-unit="A" data-label="Cell current at 3.0 V" /> <span data-check="0.136" data-unit="W" data-label="Heat in the converter" /> The cell gives 0.271 A when full and 0.379 A when nearly empty, to supply 0.2 A at 5 V. Check: a boost raises the voltage, so it must take more current than it gives, 1.89 times more at 3.0 V. Choose a cell, a switch and an inductor rated for the current at the lowest cell voltage, not the nominal one. ✅
+
+</Steps>
+
+</details>
+
+### Problem 3: A GSM modem that resets on every transmission
+
+A water meter sends its readings by GSM. The modem takes bursts of 2 A for 577 µs, once in every 4.615 ms, and 50 mA between them. It runs from one lithium-ion cell at 3.8 V, and the cell resistance and wiring together are 0.25 Ω. The modem resets below 3.4 V. A low-resistance capacitor beside the modem must supply the bursts.
+
+**Given:**
+- Cell: 3.8 V; resistance of cell and wiring: 0.25 Ω
+- Burst: 2 A for 577 µs every 4.615 ms; 50 mA between bursts
+- Modem minimum: 3.4 V
+- Capacitors to compare: 470 µF, 1000 µF, 2200 µF
+
+**Find:** the modem voltage during a burst with no capacitor, the lowest voltage with each capacitor, the smallest capacitor that holds 3.4 V, and the lowest cell voltage that still works with 2200 µF.
+
+<details>
+<summary>**Solution**</summary>
+
+<Steps>
+
+1. **No capacitor.**
+
+   $$V = 3.8 - 2 \times 0.25 = 3.30\ \text{V}$$
+
+   That is below 3.4 V, so the modem resets on its first burst. ✅
+
+2. **With a capacitor.** The capacitor starts at $3.8 - 0.05 \times 0.25 = 3.7875$ V. During the burst the extra 1.95 A comes partly from the cell and partly from the capacitor, and the voltage falls along an RC curve with $\tau = 0.25 \times C$:
+
+   $$V_{min} = 3.7875 - 1.95 \times 0.25 \left(1 - e^{-577\ \mu\text{s}/\tau}\right)$$
+
+   A simulation of several bursts gives 3.304 V for 470 µF, 3.349 V for 1000 µF and 3.471 V for 2200 µF, the same as the formula. ✅
+
+3. **Smallest capacitor.** The fall may be $3.7875 - 3.4 = 0.3875$ V out of the 0.4875 V that a long burst would give, a share of 0.795:
+
+   $$C = \frac{-577\ \mu\text{s}}{0.25 \times \ln(1 - 0.795)} = 1457\ \mu\text{F}$$ ✅
+
+4. **Lowest cell voltage with 2200 µF.** Running the simulation for lower cell voltages, the modem stays above 3.4 V down to a cell voltage of 3.73 V. With 1000 µF the cell would need 3.86 V. ✅
+
+5. **Answer and check.** <span data-check="3.30" data-unit="V" data-label="Modem voltage, no capacitor" /> <span data-check="3.304" data-unit="V" data-label="Lowest voltage, 470 µF" /> <span data-check="3.349" data-unit="V" data-label="Lowest voltage, 1000 µF" /> <span data-check="3.471" data-unit="V" data-label="Lowest voltage, 2200 µF" /> <span data-check="1457" data-unit="µF" data-label="Smallest capacitor" /> <span data-check="3.73" data-unit="V" data-tol="0.01" data-label="Lowest cell voltage, 2200 µF" /> Fit 2200 µF beside the modem. Even then the modem works only while the cell is above 3.73 V, so the firmware must not send below that. Check: the capacitor resistance (ESR) adds to the fall, $2\ \text{A} \times 0.05\ \Omega = 0.1$ V for a poor part, so choose a low-ESR capacitor or a lower-resistance cell. ✅
+
+</Steps>
+
+</details>
+
 ## Engineering problems
 
 <InArticleAd />
