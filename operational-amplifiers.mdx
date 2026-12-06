@@ -375,6 +375,142 @@ The differential and instrumentation amplifiers in this lesson belong in front o
 - Current sensing. A small resistor in series with a load (a shunt) gives a voltage in proportion to the current. A differential amplifier reads it.
 </Card>
 
+## Practice problems
+
+Each problem uses the two golden rules, the non-inverting and inverting amplifiers, the gain-bandwidth product and the slew rate on a real sensor. The ADC is 12 bits on 3.3 V, so one step is 0.806 mV.
+
+### Problem 1: A pH probe at a water treatment plant
+
+A water treatment plant measures the pH of its water. The pH probe gives 0 V at pH 7 and changes by 59.16 mV for each pH unit at 25 °C, positive for acid. The probe has a source resistance of about 100 MΩ. Its reference wire is held at 1.65 V, and a non-inverting amplifier with $R_1$ returned to 1.65 V raises the signal, so that $V_{out} = 1.65 + G\, V_{probe}$.
+
+**Given:**
+- Probe: 59.16 mV per pH unit, 0 V at pH 7, range pH 0 to 14; source resistance 100 MΩ
+- Amplifier: $G = 1 + R_f / R_1$, $R_1 = 10$ kΩ, $R_f$ from E24
+- Output must stay inside 0 V to 3.3 V
+- Input bias current: LM358 about 45 nA; a CMOS op-amp about 1 pA
+
+**Find:** the probe voltage at pH 0, the gain that would fill 0 V to 3.3 V, the E24 resistor, the output at pH 0 and pH 14, the ADC steps for one pH unit, and the error from the bias current for each op-amp.
+
+<details>
+<summary>**Solution**</summary>
+
+<Steps>
+
+1. **Probe voltage at pH 0.** $7 \times 59.16 = 414.1$ mV, so the probe gives plus or minus 414.1 mV around 0 V. ✅
+
+2. **Gain to fill the range.** The output may move 1.65 V either side of 1.65 V:
+
+   $$G = \frac{1.65}{0.4141} = 3.984, \qquad \frac{R_f}{R_1} = 2.984$$ ✅
+
+3. **E24 resistor.** 30 kΩ gives $G = 4.0$ and an output of 3.306 V at pH 0, just above 3.3 V. Choose the next lower value, 27 kΩ:
+
+   $$G = 1 + \frac{27}{10} = 3.7$$ ✅
+
+4. **Output at the ends.**
+
+   $$\text{pH 0: } 1.65 + 3.7 \times 0.4141 = 3.182\ \text{V}, \qquad \text{pH 14: } 1.65 - 3.7 \times 0.4141 = 0.118\ \text{V}$$ ✅
+
+5. **Steps for one pH unit.** $3.7 \times 59.16 = 218.9$ mV at the output, which is
+
+   $$\frac{218.9\ \text{mV}}{0.806\ \text{mV}} = 271.7\ \text{steps}, \text{ or } 0.0037\ \text{pH per step}$$ ✅
+
+6. **Bias current error.** The bias current flows through the 100 MΩ of the probe:
+
+   $$\text{LM358: } 45\ \text{nA} \times 100\ \text{M}\Omega = 4.5\ \text{V}, \qquad \text{CMOS: } 1\ \text{pA} \times 100\ \text{M}\Omega = 0.1\ \text{mV}$$
+
+   The LM358 error is 76 pH units, so the circuit cannot work with it. The CMOS error is 0.0017 pH. ✅
+
+7. **Answer and check.** <span data-check="414.1" data-unit="mV" data-label="Probe voltage at pH 0" /> <span data-check="3.984" data-unit="" data-label="Gain to fill the range" /> <span data-check="27" data-unit="kΩ" data-tol="0" data-label="E24 feedback resistor" /> <span data-check="3.182" data-unit="V" data-label="Output at pH 0" /> <span data-check="0.118" data-unit="V" data-label="Output at pH 14" /> <span data-check="271.7" data-unit="" data-label="ADC steps for one pH unit" /> <span data-check="4.5" data-unit="V" data-label="Bias error, LM358" /> <span data-check="0.1" data-unit="mV" data-label="Bias error, CMOS op-amp" /> Use $R_f = 27$ kΩ and an op-amp with CMOS inputs. Check: the first golden rule says no current flows into the inputs, but a 100 MΩ source turns even 45 nA into volts. Choose the op-amp from its bias current whenever the source resistance is in megohms. ✅
+
+</Steps>
+
+</details>
+
+### Problem 2: The echo amplifier of an ultrasonic level sensor
+
+An ultrasonic sensor above a fuel tank sends a 40 kHz pulse and listens for the echo from the fuel surface. The echo is about 20 mV peak, and the detector needs about 2 V peak, a gain of 100. The designer first tries one LM358 stage with a gain of 100.
+
+**Given:**
+- Echo: 40 kHz, 20 mV peak; output needed: 2 V peak
+- LM358: gain-bandwidth product 1 MHz, slew rate 0.3 V/µs
+- Model each stage as a single pole: $H(f) = \dfrac{G}{1 + j f G / \text{GBW}}$
+- Second choice: two stages with a gain of 10 each
+
+**Find:** the bandwidth of one stage with a gain of 100 and its real gain at 40 kHz, the gain at 40 kHz and the -3 dB bandwidth of the two-stage version, the slew rate the output needs, and the largest peak output the LM358 can give at 40 kHz.
+
+<details>
+<summary>**Solution**</summary>
+
+<Steps>
+
+1. **One stage, gain 100.** The bandwidth is $1\ \text{MHz} / 100 = 10$ kHz. A frequency response computed from the model gives a gain of only 24.3 at 40 kHz. ✅
+
+2. **Two stages of 10.** Each stage has a bandwidth of 100 kHz. The computed response of the two in a row gives a gain of 86.2 at 40 kHz and a -3 dB bandwidth of
+
+   $$100\ \text{kHz} \times \sqrt{\sqrt{2} - 1} = 64.4\ \text{kHz}$$ ✅
+
+3. **Slew rate needed.** A sine wave of peak $V_p$ changes fastest at its zero crossing, at $2\pi f V_p$:
+
+   $$2\pi \times 40\ \text{kHz} \times 2\ \text{V} = 0.503\ \text{V}/\mu\text{s}$$ ✅
+
+4. **Largest output for the LM358.**
+
+   $$V_p = \frac{0.3\ \text{V}/\mu\text{s}}{2\pi \times 40\ \text{kHz}} = 1.19\ \text{V}$$ ✅
+
+5. **Answer and check.** <span data-check="10" data-unit="kHz" data-label="Bandwidth, one stage of 100" /> <span data-check="24.3" data-unit="" data-label="Gain at 40 kHz, one stage" /> <span data-check="86.2" data-unit="" data-label="Gain at 40 kHz, two stages" /> <span data-check="64.4" data-unit="kHz" data-label="Bandwidth, two stages" /> <span data-check="0.503" data-unit="V/µs" data-label="Slew rate needed" /> <span data-check="1.19" data-unit="V" data-label="Largest peak output, LM358" /> Two stages of 10 fix the gain, but the LM358 still cannot give 2 V peak at 40 kHz: its slew rate limits it to 1.19 V, and the sine wave turns into a triangle. Choose an op-amp with a slew rate of at least 1 V/µs for the last stage. Check: 40 kHz is far above the 10 kHz bandwidth of one stage of 100, so a gain near a quarter of 100 is as expected. ✅
+
+</Steps>
+
+</details>
+
+### Problem 3: A photodiode amplifier for a turbidity sensor
+
+A turbidity sensor in a borehole water line shines an LED through the water onto a photodiode. Clear water gives up to 8 µA of photodiode current, and very dirty water gives 0.2 µA. An op-amp turns the current into a voltage with one feedback resistor (a transimpedance amplifier), $V_{out} = I \times R_f$, connected so that the output is positive. A capacitor across $R_f$ sets the bandwidth.
+
+**Given:**
+- Photodiode current: 0.2 µA to 8 µA
+- Output at 8 µA: about 3.0 V, to leave room below 3.3 V
+- Bandwidth wanted: about 1 kHz, $f_c = 1 / (2\pi R_f C_f)$
+- Resistors from E24; capacitors from E12
+- ADC: 12 bits on 3.3 V
+
+**Find:** the ideal feedback resistor, the E24 value, the output range, the ideal capacitor and the E12 value with its bandwidth, the current for one ADC step, and the error of an LM358 (45 nA bias current) in ADC steps.
+
+<details>
+<summary>**Solution**</summary>
+
+<Steps>
+
+1. **Feedback resistor.** By the golden rules, all of the photodiode current flows through $R_f$:
+
+   $$R_f = \frac{3.0\ \text{V}}{8\ \mu\text{A}} = 375\ \text{k}\Omega$$
+
+   The next lower E24 value is 360 kΩ. ✅
+
+2. **Output range.**
+
+   $$8\ \mu\text{A} \times 360\ \text{k}\Omega = 2.88\ \text{V}, \qquad 0.2\ \mu\text{A} \times 360\ \text{k}\Omega = 0.072\ \text{V}$$ ✅
+
+3. **Feedback capacitor.**
+
+   $$C_f = \frac{1}{2\pi \times 360\ \text{k}\Omega \times 1\ \text{kHz}} = 442\ \text{pF}$$
+
+   The nearest E12 value is 470 pF, which gives $f_c = 941$ Hz. ✅
+
+4. **Current for one step.**
+
+   $$\frac{0.806\ \text{mV}}{360\ \text{k}\Omega} = 2.24\ \text{nA}$$
+
+   Very dirty water, 0.2 µA, still gives 89 steps. ✅
+
+5. **LM358 error.** $45\ \text{nA} \times 360\ \text{k}\Omega = 16.2$ mV, or 20 steps. ✅
+
+6. **Answer and check.** <span data-check="375" data-unit="kΩ" data-label="Ideal feedback resistor" /> <span data-check="360" data-unit="kΩ" data-tol="0" data-label="E24 feedback resistor" /> <span data-check="2.88" data-unit="V" data-label="Output at 8 µA" /> <span data-check="0.072" data-unit="V" data-label="Output at 0.2 µA" /> <span data-check="470" data-unit="pF" data-tol="0" data-label="E12 feedback capacitor" /> <span data-check="941" data-unit="Hz" data-label="Bandwidth" /> <span data-check="2.24" data-unit="nA" data-label="Current for one step" /> <span data-check="20" data-unit="" data-tol="1" data-label="LM358 error, steps" /> Use 360 kΩ and 470 pF. The output runs from 0.072 V to 2.88 V and one step is 2.24 nA. Check: the LM358 error is 20 of the 89 steps of the dirty water reading, so a CMOS op-amp is the better part here too. The op-amp output must reach close to 0 V, so choose a rail-to-rail part. ✅
+
+</Steps>
+
+</details>
+
 ## Engineering problems
 
 <InArticleAd />
