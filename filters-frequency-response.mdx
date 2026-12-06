@@ -408,6 +408,131 @@ The predictions are for the circuit you built, 10k and 15 nF, with a cutoff of 1
 - Averaging ADC samples in software is a digital low-pass filter. It cannot remove an alias.
 </Card>
 
+## Practice problems
+
+Each problem uses the RC low-pass filter, its cutoff frequency and transfer function, the delay a filter adds, and second-order filters with and without an op-amp.
+
+### Problem 1: The delay a filter adds to a compressor trip
+
+An air compressor in a workshop has a pressure transmitter. The MCU stops the motor when the pressure reaches 9 bar. An RC low-pass filter of 33 kΩ and 4.7 µF (both E12 values) removes 50 Hz hum from the signal. A valve fails, and the pressure jumps from 6 bar to 10 bar in a few milliseconds.
+
+**Given:**
+- Filter: $R = 33$ kΩ, $C = 4.7$ µF
+- Pressure step: 6 bar to 10 bar; trip point: 9 bar
+- Hum: 50 Hz
+- Second choice for comparison: $R = 3.3$ kΩ with the same capacitor
+
+**Find:** the time constant and the cutoff frequency, the time until the filtered signal reaches 9 bar, the share of 50 Hz hum that passes, and the same three numbers for the 3.3 kΩ choice.
+
+<details>
+<summary>**Solution**</summary>
+
+<Steps>
+
+1. **Time constant and cutoff.**
+
+   $$\tau = 33\ \text{k}\Omega \times 4.7\ \mu\text{F} = 0.1551\ \text{s}, \qquad f_c = \frac{1}{2\pi \tau} = 1.026\ \text{Hz}$$ ✅
+
+2. **Time to reach 9 bar.** The output moves toward 10 bar along the charging curve. The gap of 4 bar must shrink to 1 bar:
+
+   $$t = \tau \ln\frac{10 - 6}{10 - 9} = 0.1551 \times \ln 4 = 0.215\ \text{s}$$
+
+   A simulation of the filter gives the same 0.215 s. ✅
+
+3. **Hum that passes.**
+
+   $$\left|\frac{V_{out}}{V_{in}}\right| = \frac{1}{\sqrt{1 + (50 / 1.026)^2}} = 0.0205$$
+
+   About 2 percent of the hum passes. ✅
+
+4. **The 3.3 kΩ choice.** $\tau = 15.51$ ms and $f_c = 10.26$ Hz. The trip comes after $0.01551 \times \ln 4 = 21.5$ ms, but 0.201 of the hum passes, about ten times more. ✅
+
+5. **Answer and check.** <span data-check="0.1551" data-unit="s" data-label="Time constant" /> <span data-check="1.026" data-unit="Hz" data-label="Cutoff frequency" /> <span data-check="0.215" data-unit="s" data-label="Delay to trip" /> <span data-check="0.0205" data-unit="" data-label="Hum share passed, 33 kΩ" /> <span data-check="21.5" data-unit="ms" data-label="Delay to trip, 3.3 kΩ" /> <span data-check="0.201" data-unit="" data-label="Hum share passed, 3.3 kΩ" /> With 33 kΩ the motor stops 0.215 s late, and in that time the pressure can rise above 10 bar. Check: a filter that removes more noise is also slower, so the delay belongs in the safety design. A good answer is the faster filter for the trip and the slower one for the value on the display, or a mechanical relief valve that needs no electronics. ✅
+
+</Steps>
+
+</details>
+
+### Problem 2: A second-order filter for a grain silo load cell
+
+A grain silo stands on load cells. The weight changes slowly, but the cell amplifier output carries 50 Hz hum from a nearby motor. A unity-gain Sallen-Key low-pass filter with a Butterworth response and a cutoff of about 10 Hz cleans it before the ADC. Both resistors are equal, and the capacitor in the feedback path is twice the capacitor to ground.
+
+**Given:**
+- Unity-gain Sallen-Key: $f_0 = \dfrac{1}{2\pi R \sqrt{C_1 C_2}}$, $Q = \dfrac{\sqrt{C_1 C_2}}{2 C_2}$ for equal resistors
+- $C_2 = 100$ nF to ground; $C_1 = 200$ nF in the feedback path, made of two 100 nF in parallel
+- Target cutoff: 10 Hz; resistors from E24
+- Hum: 50 Hz
+
+**Find:** the resistor value for exactly 10 Hz, the E24 value, the real cutoff and Q, the share of 50 Hz hum that passes, and the share that a first-order RC filter with a 10 Hz cutoff would pass.
+
+<details>
+<summary>**Solution**</summary>
+
+<Steps>
+
+1. **Ideal resistor.** With $C_1 = 2 C_2$, $\sqrt{C_1 C_2} = \sqrt{2}\, C_2$:
+
+   $$R = \frac{1}{2\pi \times 10 \times \sqrt{2} \times 100\ \text{nF}} = 112.5\ \text{k}\Omega$$ ✅
+
+2. **E24 value.** 110 kΩ is the nearest E24 value. ✅
+
+3. **Real cutoff and Q.**
+
+   $$f_0 = \frac{1}{2\pi \times 110\ \text{k}\Omega \times \sqrt{2} \times 100\ \text{nF}} = 10.23\ \text{Hz}, \qquad Q = \frac{\sqrt{2}}{2} = 0.707$$
+
+   Q is 0.707, the Butterworth value, so $f_0$ is also the -3 dB frequency. ✅
+
+4. **Hum that passes.** A frequency response computed for this filter gives, at 50 Hz:
+
+   $$\left|\frac{V_{out}}{V_{in}}\right| = 0.0418 \quad (-27.6\ \text{dB})$$ ✅
+
+5. **First-order filter for comparison.**
+
+   $$\frac{1}{\sqrt{1 + (50/10)^2}} = 0.196$$ ✅
+
+6. **Answer and check.** <span data-check="112.5" data-unit="kΩ" data-label="Ideal resistor" /> <span data-check="110" data-unit="kΩ" data-tol="0" data-label="E24 resistor" /> <span data-check="10.23" data-unit="Hz" data-label="Real cutoff" /> <span data-check="0.707" data-unit="" data-label="Q" /> <span data-check="0.0418" data-unit="" data-label="Hum share passed, second order" /> <span data-check="0.196" data-unit="" data-label="Hum share passed, first order" /> Use two 110 kΩ resistors, 100 nF to ground and 200 nF in the feedback path. The filter passes 4.2 percent of the hum, almost five times less than the RC filter, and passes the slow weight signal unchanged (0.99995 at 1 Hz). Check: at five times the cutoff a second-order filter should fall about 25 times, near the 24 times found here. Use C0G or film capacitors so that Q stays at 0.707. ✅
+
+</Steps>
+
+</details>
+
+### Problem 3: Two RC stages on a cold room temperature signal
+
+A cold room monitor has a slow temperature signal on a long cable. A technician adds a second RC stage after the first, both with 10 kΩ and 10 µF, to remove more 50 Hz hum. The display now follows real changes more slowly than expected. A second choice uses 100 kΩ and 1 µF in the second stage.
+
+**Given:**
+- Stage 1: 10 kΩ, 10 µF; stage 2: the same, or 100 kΩ and 1 µF
+- No op-amp between the stages, so the second stage loads the first
+- Transfer function of two RC stages in a row: $H(s) = \dfrac{1}{s^2 R_1 C_1 R_2 C_2 + s(R_1 C_1 + R_2 C_2 + R_1 C_2) + 1}$
+- Hum: 50 Hz
+
+**Find:** the cutoff of one stage, the -3 dB frequency of the two equal stages and of the second choice, the cutoff with an op-amp buffer between equal stages, and the share of 50 Hz hum that one stage and two stages pass.
+
+<details>
+<summary>**Solution**</summary>
+
+<Steps>
+
+1. **One stage.**
+
+   $$f_c = \frac{1}{2\pi \times 10\ \text{k}\Omega \times 10\ \mu\text{F}} = 1.592\ \text{Hz}$$ ✅
+
+2. **Two equal stages.** A frequency response computed from $H(s)$ gives the -3 dB point at 0.596 Hz, a factor of 0.374 of one stage. ✅
+
+3. **Second choice, 100 kΩ and 1 µF.** The stage has the same time constant, but its larger resistor takes less current from the first stage. The -3 dB point moves up to 0.956 Hz, a factor of 0.601. ✅
+
+4. **With a buffer.** An op-amp follower between two equal stages removes the loading:
+
+   $$f_c = 1.592 \times \sqrt{\sqrt{2} - 1} = 1.592 \times 0.6436 = 1.024\ \text{Hz}$$ ✅
+
+5. **Hum that passes.** One stage passes $1 / \sqrt{1 + (50/1.592)^2} = 0.0318$ of the hum. The two equal stages pass 0.00101, and the second choice also passes 0.00101. ✅
+
+6. **Answer and check.** <span data-check="1.592" data-unit="Hz" data-label="Cutoff of one stage" /> <span data-check="0.596" data-unit="Hz" data-label="Two equal stages" /> <span data-check="0.956" data-unit="Hz" data-label="Second choice" /> <span data-check="1.024" data-unit="Hz" data-label="Equal stages with buffer" /> <span data-check="0.0318" data-unit="" data-label="Hum share, one stage" /> <span data-check="0.00101" data-unit="" data-label="Hum share, two stages" /> The two equal stages cut the hum about 31 times more than one stage, but they also lower the cutoff to 0.596 Hz, which is why the display is slow. The 100 kΩ and 1 µF stage gives the same hum rejection with a cutoff of 0.956 Hz. Check: the factors 0.374 and 0.601 match the loading rule for second-order RC filters. Far above the cutoff the loading does not matter, so both versions pass the same share of 50 Hz. ✅
+
+</Steps>
+
+</details>
+
 ## Engineering problems
 
 <InArticleAd />
