@@ -526,7 +526,7 @@ A vaccine fridge must stay between 2 °C and 8 °C, and its monitor should be ac
 
 ### Problem 2: Smoothing a noisy borehole level reading
 
-A borehole has a submersible pressure sensor on a 60 m cable. The level changes slowly, but the reading jumps by about 3 ADC steps (rms) from noise picked up on the cable. The MCU samples at 100 times a second and the 12-bit ADC carries enough noise to make averaging work.
+A borehole has a submersible pressure sensor on a 60 m cable. The level changes slowly, but the reading jumps by about 3 ADC steps (rms) from noise that the cable collects. The MCU samples at 100 times a second and the 12-bit ADC carries enough noise to make averaging work.
 
 **Given:**
 - Noise: 3 LSB rms, random; sample rate: 100 samples a second
