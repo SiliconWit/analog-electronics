@@ -375,6 +375,134 @@ This matters most while the MCU starts, before your firmware sets the pin as an 
 - Fast PWM. The gate capacitance limits how fast a MOSFET can switch. For fast PWM you may need a gate driver chip, which gives more current than a GPIO pin.
 </Card>
 
+## Practice problems
+
+Each problem uses the base resistor calculation, the PNP high-side switch, the biasing of a common-emitter amplifier, and the gate of a standard MOSFET on a real device.
+
+### Problem 1: Removing the supply of a sensor to save the battery
+
+A battery node at a cold room wakes every 15 minutes and reads a gas sensor for 2 s. The sensor takes 30 mA while it works and still takes 1 mA when it is idle. A PNP transistor between the 3.3 V rail and the sensor (a high-side switch) removes its supply between readings. The MCU pulls the base low through $R_B$ to make it conduct, and a 100 kΩ resistor from base to emitter keeps it off at other times.
+
+**Given:**
+- Rail: 3.3 V; sensor: 30 mA working, 1 mA idle
+- PNP: least current gain 100, $V_{BE} = 0.7$ V, $V_{CE(sat)} = 0.1$ V
+- Overdrive the base five times; $R_B$ from E12
+- Duty: 2 s in every 900 s
+
+**Find:** the base current and the base resistor, the E12 value and its real base current, the current in the 100 kΩ resistor, the voltage the sensor gets, and the average current with the sensor always powered and with the switch.
+
+<details>
+<summary>**Solution**</summary>
+
+<Steps>
+
+1. **Base current.** $I_B = 5 \times 30\ \text{mA} / 100 = 1.5$ mA. ✅
+
+2. **Base resistor.** The emitter is at 3.3 V and the base sits 0.7 V below it, so the resistor holds $3.3 - 0.7 = 2.6$ V when the pin is at 0 V:
+
+   $$R_B = \frac{2.6}{1.5\ \text{mA}} = 1733\ \Omega$$
+
+   The next lower E12 value is 1.5 kΩ, which gives $I_B = 1.733$ mA. ✅
+
+3. **Base-emitter resistor.** It has 0.7 V across it when the switch is on, so it takes $0.7 / 100\ \text{k}\Omega = 7$ µA, too small to matter. ✅
+
+4. **Sensor voltage.** $3.3 - 0.1 = 3.2$ V. ✅
+
+5. **Average current.**
+
+   $$\text{Always on: } \frac{30 \times 2 + 1 \times 898}{900} = 1.064\ \text{mA}, \qquad \text{switched: } \frac{(30 + 1.733) \times 2}{900} = 0.0705\ \text{mA}$$ ✅
+
+6. **Answer and check.** <span data-check="1.5" data-unit="mA" data-label="Base current needed" /> <span data-check="1733" data-unit="Ω" data-label="Base resistor" /> <span data-check="1.5" data-unit="kΩ" data-tol="0" data-label="E12 base resistor" /> <span data-check="1.733" data-unit="mA" data-label="Real base current" /> <span data-check="7" data-unit="µA" data-label="Current in 100 kΩ" /> <span data-check="3.2" data-unit="V" data-label="Sensor voltage" /> <span data-check="1.064" data-unit="mA" data-label="Average current, always on" /> <span data-check="0.0705" data-unit="mA" data-label="Average current, switched" /> The switch cuts the average current about 15 times, from 1.064 mA to 0.0705 mA. Check: the pin drives the PNP by going low and stops it by going high, to the same 3.3 V as the emitter, so the base and emitter of the PNP must be on the same rail as the MCU. Give the sensor its warm-up time from its datasheet each time its supply returns. ✅
+
+</Steps>
+
+</details>
+
+### Problem 2: Biasing a transistor preamplifier for a bearing microphone
+
+A pump station listens to the sound of its pump bearings with a small microphone. A common-emitter amplifier on 9 V raises the microphone signal before it goes to a filter and the ADC. The bias divider is $R_1 = 47$ kΩ from 9 V to the base and $R_2 = 10$ kΩ from the base to ground, with $R_C = 4.7$ kΩ and $R_E = 1$ kΩ.
+
+**Given:**
+- $V_{CC} = 9$ V; $R_1 = 47$ kΩ, $R_2 = 10$ kΩ, $R_C = 4.7$ kΩ, $R_E = 1$ kΩ
+- Transistor: $\beta = 200$, $V_{BE} = 0.7$ V, $V_{CE(sat)} = 0.2$ V
+- Microphone signal: 20 mV peak
+
+**Find:** the base voltage with no load, the collector current by the simple formula and with the base current included, the collector voltage, the gain, the output for the microphone, and the largest input before the output clips.
+
+<details>
+<summary>**Solution**</summary>
+
+<Steps>
+
+1. **Base voltage, no load.**
+
+   $$V_B = 9 \times \frac{10}{47 + 10} = 1.579\ \text{V}$$ ✅
+
+2. **Simple collector current.**
+
+   $$I_C \approx \frac{1.579 - 0.7}{1\ \text{k}\Omega} = 0.879\ \text{mA}$$ ✅
+
+3. **With the base current.** The divider acts as 1.579 V behind $47 \parallel 10 = 8.246$ kΩ, and the base sees $R_E$ multiplied by $\beta + 1$:
+
+   $$I_B = \frac{1.579 - 0.7}{8246 + 201 \times 1000} = 4.20\ \mu\text{A}, \qquad I_C = 200 \times I_B = 0.840\ \text{mA}$$
+
+   The base current lowers the base voltage by 0.035 V, to 1.544 V. ✅
+
+4. **Collector voltage.**
+
+   $$V_C = 9 - 0.840\ \text{mA} \times 4.7\ \text{k}\Omega = 5.051\ \text{V}, \qquad V_E = 0.844\ \text{V}$$ ✅
+
+5. **Gain and output.** $A_v = -4.7 / 1 = -4.7$, so 20 mV peak gives 94 mV peak, inverted. ✅
+
+6. **Largest input.** The output can rise $9 - 5.051 = 3.949$ V before the transistor reaches cutoff, and fall $5.051 - (0.844 + 0.2) = 4.007$ V before it saturates. The smaller, 3.949 V, divided by 4.7 gives an input of 0.840 V peak. ✅
+
+7. **Answer and check.** <span data-check="1.579" data-unit="V" data-label="Base voltage, no load" /> <span data-check="0.879" data-unit="mA" data-label="Collector current, simple" /> <span data-check="0.840" data-unit="mA" data-label="Collector current, with base current" /> <span data-check="5.051" data-unit="V" data-label="Collector voltage" /> <span data-check="-4.7" data-unit="" data-label="Gain" /> <span data-check="94" data-unit="mV" data-label="Output for 20 mV" /> <span data-check="0.840" data-unit="V" data-label="Largest input before clipping" /> The collector rests at 5.05 V, near the middle of its range, and the microphone signal is far below the 0.84 V that would clip. Check: the simple formula is only 5 percent high, because the divider current, about 158 µA, is much larger than the 4.2 µA of base current. The gain depends on $R_C$ and $R_E$ only, not on $\beta$, which changes from part to part. ✅
+
+</Steps>
+
+</details>
+
+### Problem 3: A standard MOSFET for a conveyor motor
+
+A workshop conveyor has a 24 V motor and an IRFZ44N MOSFET, a standard part that needs about 10 V on its gate to be fully on. The MCU pin gives only 3.3 V, so an NPN transistor and a 1 kΩ pull-up resistor to a 12 V rail drive the gate. When the NPN is on, it pulls the gate to 0 V; when it is off, the pull-up charges the gate.
+
+**Given:**
+- Gate rail: 12 V; pull-up: 1 kΩ; gate capacitance: about 1.5 nF (assume)
+- NPN: least current gain 75, $V_{BE} = 0.7$ V; overdrive five times; $R_B$ from E12
+- MOSFET fully on above 10 V on the gate
+- PWM: 1 kHz or 20 kHz
+
+**Find:** the NPN collector current and the base resistor, the time for the gate to rise from 0 V to 10 V, the power in the pull-up while the motor is off, and the share of a PWM period that one rising edge takes at 1 kHz and 20 kHz.
+
+<details>
+<summary>**Solution**</summary>
+
+<Steps>
+
+1. **Collector current and base resistor.**
+
+   $$I_C = \frac{12}{1\ \text{k}\Omega} = 12\ \text{mA}, \qquad I_B = \frac{5 \times 12}{75} = 0.8\ \text{mA}, \qquad R_B = \frac{3.3 - 0.7}{0.8\ \text{mA}} = 3250\ \Omega$$
+
+   The next lower E12 value is 2.7 kΩ, which gives 0.963 mA. ✅
+
+2. **Gate rise time.** The pull-up and the gate form an RC circuit with $\tau = 1\ \text{k}\Omega \times 1.5\ \text{nF} = 1.5$ µs:
+
+   $$t = \tau \ln\frac{12}{12 - 10} = 1.5 \times \ln 6 = 2.69\ \mu\text{s}$$
+
+   A simulation of the gate charging gives the same 2.69 µs. ✅
+
+3. **Pull-up power.** While the NPN is on (motor off), the pull-up has 12 V across it:
+
+   $$P = \frac{12^2}{1\ \text{k}\Omega} = 0.144\ \text{W}$$ ✅
+
+4. **Edge share of the period.** At 1 kHz, $2.69\ \mu\text{s} / 1\ \text{ms} = 0.0027$. At 20 kHz, $2.69\ \mu\text{s} / 50\ \mu\text{s} = 0.054$. ✅
+
+5. **Answer and check.** <span data-check="12" data-unit="mA" data-label="NPN collector current" /> <span data-check="2.7" data-unit="kΩ" data-tol="0" data-label="E12 base resistor" /> <span data-check="0.963" data-unit="mA" data-label="Real base current" /> <span data-check="2.69" data-unit="µs" data-label="Gate rise time to 10 V" /> <span data-check="0.144" data-unit="W" data-label="Pull-up power, motor off" /> <span data-check="0.0027" data-unit="" data-label="Edge share at 1 kHz" /> <span data-check="0.054" data-unit="" data-label="Edge share at 20 kHz" /> Use 2.7 kΩ to the base and a 0.25 W pull-up. The stage is fine at 1 kHz, but at 20 kHz each rising edge takes 5 percent of the period, and the MOSFET heats while it switches. Check: the stage inverts, so a high pin stops the motor, and the motor runs while the MCU is in reset unless a pull-up holds the pin high. For fast PWM use a logic-level MOSFET or a gate driver chip. ✅
+
+</Steps>
+
+</details>
+
 ## Engineering problems
 
 <InArticleAd />
