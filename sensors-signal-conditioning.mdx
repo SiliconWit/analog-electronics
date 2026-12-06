@@ -475,6 +475,135 @@ Conditioning matters most where monitoring is most useful: a thermocouple on a m
 - Part tolerances cause errors even in a good circuit. A product is calibrated: it measures known reference values and stores the corrections in flash memory.
 </Card>
 
+## Practice problems
+
+Each problem uses the thermistor divider and the B equation, software averaging and the exponential moving average, and the LDR divider on a real site.
+
+### Problem 1: Self-heating of a thermistor in a vaccine fridge
+
+A vaccine fridge must stay between 2 °C and 8 °C, and its monitor should be accurate to 0.5 °C. A 10 kΩ NTC thermistor (B = 3950) sits below a fixed resistor on a 5 V divider, read by a 10-bit ADC on 5 V. The current through the thermistor heats it a little above the air it measures.
+
+**Given:**
+- Thermistor: 10 kΩ at 25 °C, B = 3950; dissipation constant 1 mW/°C (it rises 1 °C for each milliwatt)
+- Fixed resistor: the E24 value nearest to the thermistor resistance at 5 °C
+- Supply and ADC reference: 5 V; ADC: 10 bits, 1024 steps
+- Second choice: power the divider from a pin for 10 ms every 10 s
+
+**Find:** the thermistor resistance at 5 °C, the fixed resistor, the voltage and the ADC code at 5 °C, the temperature for one ADC step near 5 °C, the power in the thermistor and its self-heating when powered all the time, and the self-heating with the pulsed supply.
+
+<details>
+<summary>**Solution**</summary>
+
+<Steps>
+
+1. **Resistance at 5 °C.** From the B equation with $T = 278.15$ K:
+
+   $$R = 10\ \text{k}\Omega \times e^{3950 \left(\frac{1}{278.15} - \frac{1}{298.15}\right)} = 25.92\ \text{k}\Omega$$
+
+   The nearest E24 value is 27 kΩ. ✅
+
+2. **Voltage and code at 5 °C.**
+
+   $$V = 5 \times \frac{25.92}{27 + 25.92} = 2.449\ \text{V}, \qquad \text{code} = \frac{2.449}{5} \times 1024 = 502$$ ✅
+
+3. **Temperature for one step.** Code 502 converts back to 4.969 °C and code 503 to 0.077 °C less, so one step is about 0.077 °C near 5 °C. ✅
+
+4. **Self-heating with a steady supply.**
+
+   $$P = \frac{2.449^2}{25.92\ \text{k}\Omega} = 0.231\ \text{mW}, \qquad \Delta T = \frac{0.231}{1} = 0.231\ ^\circ\text{C}$$
+
+   The monitor shows 5.23 °C for air at 5 °C. ✅
+
+5. **Pulsed supply.** The divider is on for 10 ms in every 10 s, a share of 0.001. The thermistor is slow, so it heats by the average power:
+
+   $$\Delta T = 0.231 \times 0.001 = 0.00023\ ^\circ\text{C}$$ ✅
+
+6. **Answer and check.** <span data-check="25.92" data-unit="kΩ" data-label="Thermistor at 5 °C" /> <span data-check="27" data-unit="kΩ" data-tol="0" data-label="E24 fixed resistor" /> <span data-check="2.449" data-unit="V" data-label="Voltage at 5 °C" /> <span data-check="502" data-unit="" data-tol="1" data-label="ADC code at 5 °C" /> <span data-check="0.077" data-unit="°C" data-label="Temperature for one step" /> <span data-check="0.231" data-unit="mW" data-label="Power in thermistor" /> <span data-check="0.231" data-unit="°C" data-label="Self-heating, steady supply" /> <span data-check="0.00023" data-unit="°C" data-label="Self-heating, pulsed supply" /> A steady supply uses almost half of the 0.5 °C error budget on self-heating alone. Powering the divider only while it is read makes the error negligible. Check: the step size, 0.077 °C, is fine enough, and the self-heating is larger than it, so here the current, not the ADC, limits the accuracy. Pulsing also saves the 94 µA the divider takes all the time. ✅
+
+</Steps>
+
+</details>
+
+### Problem 2: Smoothing a noisy borehole level reading
+
+A borehole has a submersible pressure sensor on a 60 m cable. The level changes slowly, but the reading jumps by about 3 ADC steps (rms) from noise picked up on the cable. The MCU samples at 100 times a second and the 12-bit ADC carries enough noise to make averaging work.
+
+**Given:**
+- Noise: 3 LSB rms, random; sample rate: 100 samples a second
+- Plan A: average blocks of $N$ samples, $N = 16$ or 64
+- Plan B: exponential moving average, $y_n = \alpha x_n + (1 - \alpha) y_{n-1}$, with $\alpha = 0.05$
+- For the moving average, the noise left is $\sqrt{\alpha / (2 - \alpha)}$ of the input noise
+
+**Find:** the noise left after averaging 16 and 64 samples, the rate of new readings for 16 samples, the noise left after the moving average, its time constant and the time it takes to follow a step to 95 percent, and how many samples 14-bit oversampling needs.
+
+<details>
+<summary>**Solution**</summary>
+
+<Steps>
+
+1. **Block averages.** Averaging reduces random noise by $\sqrt{N}$:
+
+   $$\frac{3}{\sqrt{16}} = 0.75\ \text{LSB}, \qquad \frac{3}{\sqrt{64}} = 0.375\ \text{LSB}$$
+
+   A simulation with random noise gives 0.750 and 0.374 LSB. With 16 samples there are $100 / 16 = 6.25$ readings a second. ✅
+
+2. **Moving average noise.**
+
+   $$3 \times \sqrt{\frac{0.05}{1.95}} = 0.480\ \text{LSB}$$
+
+   The simulation gives 0.481 LSB. ✅
+
+3. **Time constant.** The filter keeps $1 - \alpha$ of its value each sample:
+
+   $$\tau = \frac{-T_s}{\ln(1 - 0.05)} = \frac{-0.01}{\ln 0.95} = 0.195\ \text{s}$$ ✅
+
+4. **Time to 95 percent.** The gap shrinks by 0.95 each sample, so it needs $\ln 0.05 / \ln 0.95 = 58.4$ samples, or 0.584 s. ✅
+
+5. **Oversampling to 14 bits.** Each 4 times of oversampling adds one bit, so two extra bits need $4^2 = 16$ samples for each result. ✅
+
+6. **Answer and check.** <span data-check="0.75" data-unit="LSB" data-label="Noise after 16 samples" /> <span data-check="0.375" data-unit="LSB" data-label="Noise after 64 samples" /> <span data-check="6.25" data-unit="" data-label="Readings a second, 16 samples" /> <span data-check="0.480" data-unit="LSB" data-label="Noise after moving average" /> <span data-check="0.195" data-unit="s" data-label="Moving average time constant" /> <span data-check="0.584" data-unit="s" data-label="Time to 95 percent" /> <span data-check="16" data-unit="" data-tol="0" data-label="Samples for 14 bits" /> Either plan brings the noise below one step. The moving average needs only one stored value and gives a new result every 10 ms; it follows a change of level in about 0.6 s, which is fast for a borehole. Check: the moving average with $\alpha = 0.05$ acts like a block of about $2/\alpha - 1 = 39$ samples, and its 0.480 LSB lies between the results for 16 and 64. ✅
+
+</Steps>
+
+</details>
+
+### Problem 3: The light sensor of a solar street light
+
+A solar street light lights its lamp at dusk and stops it at dawn. An LDR at the bottom of a 3.3 V divider, with a fixed resistor on top, gives a higher voltage in the dark. The LDR follows $R = 20\ \text{k}\Omega \times (E / 10)^{-0.7}$, with $E$ the light in lux. The lamp lights below 10 lux and stops above 20 lux, so a passing car does not switch it.
+
+**Given:**
+- LDR: 20 kΩ at 10 lux, exponent 0.7; about 1 MΩ in full darkness
+- Divider: $V = 3.3 \times \dfrac{R_{LDR}}{R_{fixed} + R_{LDR}}$
+- Fixed resistor: equal to the LDR at 10 lux, from E24
+- ADC: 12 bits on 3.3 V
+
+**Find:** the fixed resistor, the LDR resistance at 20 lux, the voltage and ADC code for the on point and the off point, and the voltage in full darkness and at 1000 lux.
+
+<details>
+<summary>**Solution**</summary>
+
+<Steps>
+
+1. **Fixed resistor.** 20 kΩ, which is an E24 value. At 10 lux both resistors are equal, so the voltage is half the supply. ✅
+
+2. **LDR at 20 lux.**
+
+   $$R = 20 \times 2^{-0.7} = 12.31\ \text{k}\Omega$$ ✅
+
+3. **On point, 10 lux.** $V = 1.65$ V, code 2048. ✅
+
+4. **Off point, 20 lux.**
+
+   $$V = 3.3 \times \frac{12.31}{20 + 12.31} = 1.257\ \text{V}, \qquad \text{code} = 1561$$ ✅
+
+5. **Darkness and daylight.** At 1 MΩ, $V = 3.235$ V. At 1000 lux the LDR is 796 Ω and $V = 0.126$ V. ✅
+
+6. **Answer and check.** <span data-check="20" data-unit="kΩ" data-tol="0" data-label="Fixed resistor" /> <span data-check="12.31" data-unit="kΩ" data-label="LDR at 20 lux" /> <span data-check="1.65" data-unit="V" data-label="Voltage at on point" /> <span data-check="2048" data-unit="" data-tol="1" data-label="Code at on point" /> <span data-check="1.257" data-unit="V" data-label="Voltage at off point" /> <span data-check="1561" data-unit="" data-tol="1" data-label="Code at off point" /> <span data-check="3.235" data-unit="V" data-label="Voltage in darkness" /> <span data-check="0.126" data-unit="V" data-label="Voltage at 1000 lux" /> The program lights the lamp when the code rises above 2048 and stops it when the code falls below 1561. Check: the two points are 487 codes apart, a wide gap that noise cannot cross. The LDR needs 10 to 100 ms to respond, and the program should also wait a minute or so before it switches, so that the headlights of a car do not stop the lamp. ✅
+
+</Steps>
+
+</details>
+
 ## Engineering problems
 
 <InArticleAd />
