@@ -389,6 +389,135 @@ Many audio signal generators work this way. It is difficult to build, because th
 - The watchdog timer, which resets an MCU whose program has stopped, runs from its own RC oscillator. That oscillator drifts, so leave margin in the watchdog timeout.
 </Card>
 
+## Practice problems
+
+Each problem uses the timing of a capacitor between two thresholds, the load capacitors of a crystal, and the Wien bridge oscillator on a real device.
+
+### Problem 1: A soil moisture probe that sets a frequency
+
+A greenhouse uses capacitive soil moisture probes. The probe is the capacitor of a Schmitt trigger RC oscillator (one 74HC14 gate with a resistor from its output to its input). Wet soil raises the capacitance, so the frequency falls. The MCU counts the pulses for 100 ms.
+
+**Given:**
+- Supply: 5 V; thresholds: 2.9 V rising, 1.7 V falling (assume these values)
+- $R = 100$ kΩ
+- Probe: 100 pF in dry soil, 250 pF in soaked soil, straight line in between
+- Count window: 100 ms; present reading: 6000 counts
+
+**Find:** the high and low times and the frequency for dry soil, the frequency for soaked soil, the counts for each picofarad, and the probe capacitance and moisture share for 6000 counts.
+
+<details>
+<summary>**Solution**</summary>
+
+<Steps>
+
+1. **High time.** The output is at 5 V, and the capacitor charges from 1.7 V toward 5 V until it reaches 2.9 V:
+
+   $$t_H = RC \ln\frac{5 - 1.7}{5 - 2.9} = 0.4520\, RC$$ ✅
+
+2. **Low time.** The output is at 0 V, and the capacitor falls from 2.9 V toward 0 V until it reaches 1.7 V:
+
+   $$t_L = RC \ln\frac{2.9}{1.7} = 0.5341\, RC, \qquad T = 0.9861\, RC$$ ✅
+
+3. **Dry soil, 100 pF.** $RC = 10$ µs, so $t_H = 4.520$ µs, $t_L = 5.341$ µs, and
+
+   $$f = \frac{1}{0.9861 \times 10\ \mu\text{s}} = 101.4\ \text{kHz}$$
+
+   A simulation of the oscillator gives the same 101.4 kHz. ✅
+
+4. **Soaked soil, 250 pF.** $f = 1 / (0.9861 \times 25\ \mu\text{s}) = 40.57$ kHz. In 100 ms that is 4057 counts, against 10141 counts for dry soil. ✅
+
+5. **Counts for each picofarad and the reading.** $(10141 - 4057) / 150 = 40.6$ counts per pF, but the count is not a straight line in C, so use the period:
+
+   $$C = \frac{0.1\ \text{s} / 6000}{0.9861 \times 100\ \text{k}\Omega} = 169.0\ \text{pF}, \qquad \frac{169.0 - 100}{250 - 100} = 0.460$$ ✅
+
+6. **Answer and check.** <span data-check="4.520" data-unit="µs" data-label="High time, dry" /> <span data-check="5.341" data-unit="µs" data-label="Low time, dry" /> <span data-check="101.4" data-unit="kHz" data-label="Frequency, dry" /> <span data-check="40.57" data-unit="kHz" data-label="Frequency, soaked" /> <span data-check="40.6" data-unit="" data-label="Average counts for each pF" /> <span data-check="169.0" data-unit="pF" data-label="Probe capacitance, 6000 counts" /> <span data-check="0.460" data-unit="" data-label="Moisture share, 6000 counts" /> The soil is at 46 percent of the way from dry to soaked. Check: 6000 counts lies between 4057 and 10141, and the capacitance between 100 pF and 250 pF. The supply voltage does not appear in the period, only the threshold ratios, but those ratios change from chip to chip, so calibrate each probe in dry and wet soil. ✅
+
+</Steps>
+
+</details>
+
+### Problem 2: Load capacitors for the clock of an energy meter
+
+An energy meter at a workshop stamps every reading with the time from a 32.768 kHz crystal. The crystal is made for a load capacitance of 12.5 pF. The board adds about 3 pF of stray capacitance. Each oscillator pin has a capacitor to ground, $C_1 = C_2$.
+
+**Given:**
+- Load capacitance: $C_L = \dfrac{C_1 C_2}{C_1 + C_2} + C_{stray}$, with $C_{stray} = 3$ pF; target 12.5 pF
+- Crystal model: motional capacitance 2.5 fF, shunt capacitance 1.3 pF
+- Frequency shift: $\dfrac{\Delta f}{f} = \dfrac{C_m}{2 (C_0 + C_L)}$, compared at two load values
+- Capacitors from E12: 18 pF or 22 pF
+
+**Find:** the ideal value of $C_1 = C_2$, the load capacitance with 18 pF and with 22 pF, and for each the frequency error in ppm and the time error after 30 days.
+
+<details>
+<summary>**Solution**</summary>
+
+<Steps>
+
+1. **Ideal capacitors.** Two equal capacitors in series give half of one:
+
+   $$\frac{C_1}{2} + 3 = 12.5 \quad\Rightarrow\quad C_1 = C_2 = 19\ \text{pF}$$ ✅
+
+2. **Load with E12 values.**
+
+   $$18\ \text{pF: } C_L = 9 + 3 = 12.0\ \text{pF}, \qquad 22\ \text{pF: } C_L = 11 + 3 = 14.0\ \text{pF}$$ ✅
+
+3. **Error with 18 pF.** The difference from the shift at 12.5 pF:
+
+   $$\frac{2.5\ \text{fF}}{2(1.3 + 12.0)\ \text{pF}} - \frac{2.5\ \text{fF}}{2(1.3 + 12.5)\ \text{pF}} = +3.41\ \text{ppm}$$
+
+   The clock runs fast by $3.41 \times 10^{-6} \times 86400 = 0.294$ s a day, or 8.83 s in 30 days. ✅
+
+4. **Error with 22 pF.** The same calculation gives -8.88 ppm: the clock runs slow by 0.767 s a day, or 23.02 s in 30 days. ✅
+
+5. **Answer and check.** <span data-check="19" data-unit="pF" data-label="Ideal load capacitors" /> <span data-check="12.0" data-unit="pF" data-label="Load with 18 pF" /> <span data-check="14.0" data-unit="pF" data-label="Load with 22 pF" /> <span data-check="3.41" data-unit="ppm" data-label="Error with 18 pF" /> <span data-check="8.83" data-unit="s" data-label="Time error in 30 days, 18 pF" /> <span data-check="-8.88" data-unit="ppm" data-label="Error with 22 pF" /> <span data-check="23.02" data-unit="s" data-label="Time error in 30 days, 22 pF" /> Fit 18 pF. It is the nearer E12 value, and it keeps the clock within 9 s a month on this account. Check: less load capacitance makes the crystal run faster and more makes it run slower, as the signs show. The tolerance of the crystal itself adds to these errors, so the meter should still set its clock from the network. ✅
+
+</Steps>
+
+</details>
+
+### Problem 3: A sine wave to drive a conductivity probe
+
+A water treatment plant measures the conductivity of its water. A direct current would break down the water at the electrodes and coat them, so the probe is driven with a 1 kHz sine wave from a Wien bridge oscillator. The bridge uses equal resistors and equal 10 nF capacitors, and the amplifier gain must be 3.
+
+**Given:**
+- Wien bridge: $f = \dfrac{1}{2\pi R C}$, $C = 10$ nF, target 1 kHz, $R$ from E24
+- Tolerances: resistors 1 percent, capacitors 5 percent
+- Gain set by $R_f = 20$ kΩ and $R_g = 10$ kΩ: $A = 1 + R_f / R_g$, both 1 percent
+- The amplitude grows or falls as $e^{\sigma t}$ with $\sigma = \dfrac{A - 3}{2RC}$
+
+**Find:** the ideal R, the E24 value and its frequency, the lowest and highest frequency from tolerances, the range of the gain from resistor tolerance, and the time for the amplitude to change ten times at $A = 3.1$.
+
+<details>
+<summary>**Solution**</summary>
+
+<Steps>
+
+1. **Resistor.**
+
+   $$R = \frac{1}{2\pi \times 1\ \text{kHz} \times 10\ \text{nF}} = 15.92\ \text{k}\Omega$$
+
+   The nearest E24 value is 16 kΩ, which gives $f = 994.7$ Hz. ✅
+
+2. **Frequency spread.** Both parts high gives the lowest frequency, both low the highest:
+
+   $$f_{min} = \frac{1}{2\pi (16 \times 1.01)\,\text{k}\Omega\, (10 \times 1.05)\,\text{nF}} = 938.0\ \text{Hz}, \qquad f_{max} = 1057.6\ \text{Hz}$$ ✅
+
+3. **Gain range.**
+
+   $$A_{min} = 1 + \frac{19.8}{10.1} = 2.960, \qquad A_{max} = 1 + \frac{20.2}{9.9} = 3.040$$ ✅
+
+4. **Growth at $A = 3.1$.** $RC = 160$ µs:
+
+   $$\sigma = \frac{0.1}{2 \times 160\ \mu\text{s}} = 312.5\ \text{s}^{-1}, \qquad t = \frac{\ln 10}{312.5} = 7.37\ \text{ms}$$
+
+   The eigenvalues of the bridge circuit give the same 312.5 per second, at 993.5 Hz. At $A = 2.9$ the amplitude falls ten times in the same 7.37 ms. ✅
+
+5. **Answer and check.** <span data-check="15.92" data-unit="kΩ" data-label="Ideal resistor" /> <span data-check="16" data-unit="kΩ" data-tol="0" data-label="E24 resistor" /> <span data-check="994.7" data-unit="Hz" data-label="Frequency with 16 kΩ" /> <span data-check="938.0" data-unit="Hz" data-label="Lowest frequency" /> <span data-check="1057.6" data-unit="Hz" data-label="Highest frequency" /> <span data-check="2.960" data-unit="" data-label="Lowest gain" /> <span data-check="3.040" data-unit="" data-label="Highest gain" /> <span data-check="7.37" data-unit="ms" data-label="Time for ten times change at A = 3.1" /> With 16 kΩ and 10 nF the probe gets about 1 kHz, within about 6 percent from part tolerances. Check: resistor tolerance alone can put the gain below 3, where the wave dies in milliseconds, or above 3, where it grows until the op-amp clips. That is why a Wien bridge needs automatic gain control, such as two diodes that lower the gain at large amplitude. ✅
+
+</Steps>
+
+</details>
+
 ## Engineering problems
 
 <InArticleAd />
