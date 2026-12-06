@@ -347,6 +347,133 @@ For this you need a small relay and a transistor. The transistor is used here as
 - Indicator LEDs. Each status LED is a diode with a current-limiting resistor. The forward voltage of the LED color sets the resistor value.
 </Card>
 
+## Practice problems
+
+Each problem uses the Zener regulator, the forward voltage of Schottky and silicon diodes, the diode equation, and the TVS diode on a real site.
+
+### Problem 1: A Zener reference for a sensor on a 12 V battery
+
+A soil moisture sensor at a solar irrigation site needs a steady 5.1 V supply for its bridge. It takes up to 10 mA. The site battery is 11 V when low and 14.4 V while it charges. A 5.1 V Zener rated 500 mW and one series resistor make the supply.
+
+**Given:**
+- Input: 11 V to 14.4 V
+- Zener: 5.1 V, 500 mW; keep at least 5 mA in it
+- Load: 0 to 10 mA
+- Resistor values: E12 (1.0, 1.2, 1.5, 1.8, 2.2, 2.7, 3.3, 3.9, 4.7, 5.6, 6.8, 8.2 times a power of ten)
+
+**Find:** the largest series resistor, the E12 value to fit, the Zener current at the worst low point, the Zener power at the worst high point, and the resistor power.
+
+<details>
+<summary>**Solution**</summary>
+
+<Steps>
+
+1. **Largest resistor.** The worst case for the Zener current is the lowest input with the largest load:
+
+   $$R \leq \frac{11 - 5.1}{5\ \text{mA} + 10\ \text{mA}} = 393.3\ \Omega$$ ✅
+
+2. **E12 value.** The next lower E12 value is 390 Ω. A higher value, 470 Ω, would leave too little current for the Zener. ✅
+
+3. **Zener current at the low point.**
+
+   $$I = \frac{11 - 5.1}{390} = 15.13\ \text{mA}, \qquad I_Z = 15.13 - 10 = 5.13\ \text{mA}$$ ✅
+
+4. **Zener power at the high point.** The worst case for the Zener is the highest input with no load, so the Zener takes all the current:
+
+   $$I = \frac{14.4 - 5.1}{390} = 23.85\ \text{mA}, \qquad P_Z = 5.1 \times 23.85\ \text{mA} = 121.6\ \text{mW}$$ ✅
+
+5. **Resistor power.**
+
+   $$P_R = \frac{(14.4 - 5.1)^2}{390} = 221.8\ \text{mW}$$
+
+   That is 89 percent of a 0.25 W rating, so fit a 0.5 W resistor. ✅
+
+6. **Answer and check.** <span data-check="393.3" data-unit="Ω" data-label="Largest series resistor" /> <span data-check="390" data-unit="Ω" data-tol="0" data-label="E12 resistor" /> <span data-check="5.13" data-unit="mA" data-label="Zener current, low point" /> <span data-check="121.6" data-unit="mW" data-label="Zener power, high point" /> <span data-check="221.8" data-unit="mW" data-label="Resistor power" /> Use 390 Ω rated 0.5 W. The Zener runs at no more than 121.6 mW, a quarter of its rating. Check: the Zener and the resistor waste up to 343 mW to supply a sensor of at most 51 mW, which is why a Zener regulator suits only small loads. ✅
+
+</Steps>
+
+</details>
+
+### Problem 2: Mains adapter and battery backup for a cold room monitor
+
+A cold room monitor must keep working when the mains fails. A 13.8 V adapter and a 12 V lead-acid battery each feed the monitor through a Schottky diode, with the two cathodes joined. The diode with the higher anode voltage conducts, and the other blocks. The monitor takes 0.8 A, and its own regulator works down to 9 V.
+
+**Given:**
+- Adapter: 13.8 V; battery: 12.6 V at rest, 10.5 V when empty
+- Schottky diodes: 0.45 V at 0.8 A; silicon diode for comparison: 0.7 V
+- Load: 0.8 A; in standby the monitor takes 0.08 A
+- Diode equation: $n = 1.5$, $V_T = 26$ mV
+
+**Find:** the load voltage from the adapter, the reverse voltage on the battery diode, the load voltage from the battery at rest and when empty, the power in one Schottky and one silicon diode, and the Schottky forward voltage at 0.08 A.
+
+<details>
+<summary>**Solution**</summary>
+
+<Steps>
+
+1. **Adapter on.** $V_{load} = 13.8 - 0.45 = 13.35$ V. The battery diode has 12.6 V on its anode and 13.35 V on its cathode, so it blocks with 0.75 V across it. ✅
+
+2. **Mains fails.** The battery diode now conducts:
+
+   $$V_{load} = 12.6 - 0.45 = 12.15\ \text{V}, \qquad \text{empty: } 10.5 - 0.45 = 10.05\ \text{V}$$
+
+   Both are above the 9 V the regulator needs. ✅
+
+3. **Diode power.**
+
+   $$P_{Schottky} = 0.45 \times 0.8 = 0.36\ \text{W}, \qquad P_{silicon} = 0.7 \times 0.8 = 0.56\ \text{W}$$
+
+   Over a day on the adapter, that is 8.64 Wh against 13.44 Wh. ✅
+
+4. **Forward voltage in standby.** The diode equation says the current changes ten times for each $n V_T \ln 10$ of voltage:
+
+   $$\Delta V = 1.5 \times 0.026 \times \ln 10 = 0.0898\ \text{V}, \qquad V_f = 0.45 - 0.0898 = 0.360\ \text{V}$$ ✅
+
+5. **Answer and check.** <span data-check="13.35" data-unit="V" data-label="Load voltage, adapter" /> <span data-check="0.75" data-unit="V" data-label="Reverse voltage on battery diode" /> <span data-check="12.15" data-unit="V" data-label="Load voltage, battery at rest" /> <span data-check="10.05" data-unit="V" data-label="Load voltage, battery empty" /> <span data-check="0.36" data-unit="W" data-label="Schottky power" /> <span data-check="0.56" data-unit="W" data-label="Silicon diode power" /> <span data-check="0.360" data-unit="V" data-label="Schottky forward voltage at 0.08 A" /> The monitor gets 13.35 V from the adapter and 12.15 V to 10.05 V from the battery, with no switch and no program. Check: a tenth of the current lowers the forward voltage by only 90 mV, so the diode keeps about the same drop. The diode does not charge the battery; a separate charger must do that. ✅
+
+</Steps>
+
+</details>
+
+### Problem 3: A surge on a 24 V sensor supply at a pump station
+
+A pump station sends 24 V to field sensors on a long cable. A nearby motor or lightning can put a short surge on it. A TVS diode across the line at the controller end keeps the surge from the regulator.
+
+**Given:**
+- Line: 24 V, up to 10 percent high in normal use
+- TVS (datasheet values): standoff 28 V, breakdown 31.1 V, clamp 45.4 V at 13.2 A, 600 W peak pulse rating
+- Model the TVS as its breakdown voltage plus a resistance that reaches the clamp voltage at 13.2 A
+- Surge: 60 V from a source with 2 Ω of resistance
+
+**Find:** the highest normal line voltage, the resistance of the TVS model, the surge current, the clamped voltage, the peak power and its share of the rating.
+
+<details>
+<summary>**Solution**</summary>
+
+<Steps>
+
+1. **Normal line.** $24 \times 1.1 = 26.4$ V, below the 28 V standoff, so the TVS stays off in normal use. ✅
+
+2. **TVS model resistance.**
+
+   $$R_d = \frac{45.4 - 31.1}{13.2} = 1.083\ \Omega$$ ✅
+
+3. **Surge current.** The 60 V source, its 2 Ω and the TVS form one loop:
+
+   $$I = \frac{60 - 31.1}{2 + 1.083} = 9.37\ \text{A}$$ ✅
+
+4. **Clamped voltage and power.**
+
+   $$V_c = 31.1 + 9.37 \times 1.083 = 41.25\ \text{V}, \qquad P = 41.25 \times 9.37 = 386.7\ \text{W}$$
+
+   That is 64 percent of the 600 W rating. ✅
+
+5. **Answer and check.** <span data-check="26.4" data-unit="V" data-label="Highest normal line voltage" /> <span data-check="1.083" data-unit="Ω" data-label="TVS model resistance" /> <span data-check="9.37" data-unit="A" data-label="Surge current" /> <span data-check="41.25" data-unit="V" data-label="Clamped voltage" /> <span data-check="386.7" data-unit="W" data-label="Peak power" /> <span data-check="64" data-unit="%" data-tol="1" data-label="Share of rating" /> The TVS holds the line at 41.25 V instead of 60 V and takes 386.7 W for the short pulse. Check: the regulator after the TVS must accept at least 45.4 V, the datasheet clamp, not only 24 V. A larger surge, for example 80 V behind 2 Ω, would need a TVS with a higher power rating. ✅
+
+</Steps>
+
+</details>
+
 ## Engineering problems
 
 <InArticleAd />
